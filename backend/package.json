@@ -1,0 +1,10 @@
+{
+  "name": "trello-clone-phase1-backend",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "emulators": "firebase emulators:start --project demo-trello-clone",
+    "emulators:persist": "firebase emulators:start --project demo-trello-clone --import .emulator-data --export-on-exit .emulator-data",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes"
+  }
+}
