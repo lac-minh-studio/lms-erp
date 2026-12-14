@@ -1,0 +1,134 @@
+rules_version = '2';
+
+// Security Rules Phase 1 cho 4 collection: users, workspaces, workspaces/{id}/members, boards.
+// Phân quyền 2 cấp theo BA final: Workspace (owner, admin, member) và Board (board_admin, board_member, viewer).
+// Phase 1 chưa deploy Cloud Functions nên client ghi thẳng, Rules chặn sai quyền.
+// Giới hạn đếm (5 workspace mỗi người, 5 Admin, 5 Board Admin) Rules không đếm được, kiểm ở giao diện và chuyển sang Cloud Function ở bước sau.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    function memberPath(wsId, uid) {
+      return /databases/$(database)/documents/workspaces/$(wsId)/members/$(uid);
+    }
+
+    function wsRole(wsId) {
+      return exists(memberPath(wsId, me())) ? get(memberPath(wsId, me())).data.role : null;
+    }
+
+    function isWsMember(wsId) {
+      return signedIn() && exists(memberPath(wsId, me()));
+    }
+
+    // Owner và Admin có quyền Board Admin trên mọi bảng, kể cả riêng tư.
+    function isWsAdmin(wsId) {
+      return signedIn() && wsRole(wsId) in ['owner', 'admin'];
+    }
+
+    // Vai trò trên bảng: Owner/Admin workspace là board_admin; có tên trong memberRoles thì theo đó;
+    // Member workspace với bảng visibility workspace mặc định board_member.
+    function boardRole(b) {
+      return !signedIn() ? null
+        : isWsAdmin(b.workspaceId) ? 'board_admin'
+        : b.memberRoles.get(me(), null) != null ? b.memberRoles[me()]
+        : (b.visibility == 'workspace' && isWsMember(b.workspaceId)) ? 'board_member'
+        : null;
+    }
+
+    match /users/{uid} {
+      // Người đăng nhập xem được hồ sơ người khác để hiện tên. Không cho liệt kê toàn bộ.
+      allow get: if signedIn();
+      allow list: if false;
+      // Đăng ký xong client tự tạo hồ sơ của chính mình, không tự đặt trạng thái hay xác minh.
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['email', 'fullName', 'providerId', 'emailVerified', 'avatarUrl', 'status', 'createdAt'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.fullName.size() <= 100
+        && request.resource.data.providerId == 'password'
+        && request.resource.data.emailVerified == false
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && me() == uid && onlyChanges(['fullName', 'avatarUrl']);
+      allow delete: if false;
+    }
+
+    match /workspaces/{wsId} {
+      allow read: if isWsMember(wsId);
+      // Tạo workspace: người tạo là Owner, phải tạo kèm document members của chính mình trong cùng batch.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'description', 'ownerId', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerId == me()
+        && request.resource.data.createdBy == me()
+        && request.resource.data.status == 'active'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && getAfter(memberPath(wsId, me())).data.role == 'owner';
+      allow update: if isWsAdmin(wsId) && onlyChanges(['name', 'description', 'updatedAt']);
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isWsMember(wsId) || (signedIn() && uid == me());
+        // Owner tự thêm mình khi tạo workspace, hoặc Owner/Admin thêm người khác với vai trò admin, member.
+        allow create: if signedIn() && request.resource.data.userId == uid && request.resource.data.workspaceId == wsId
+          && (
+            (uid == me() && request.resource.data.role == 'owner'
+              && !exists(/databases/$(database)/documents/workspaces/$(wsId))
+              && getAfter(/databases/$(database)/documents/workspaces/$(wsId)).data.ownerId == me())
+            || (isWsAdmin(wsId) && request.resource.data.role in ['admin', 'member'])
+          );
+        // Owner đổi vai trò admin, member. Admin chỉ nâng member lên admin.
+        allow update: if onlyChanges(['role']) && resource.data.role != 'owner' && request.resource.data.role in ['admin', 'member']
+          && (wsRole(wsId) == 'owner' || (wsRole(wsId) == 'admin' && resource.data.role == 'member'));
+        // Owner gỡ người khác, Admin gỡ member, ai cũng tự rời được trừ Owner.
+        allow delete: if signedIn() && resource.data.role != 'owner'
+          && (uid == me() || wsRole(wsId) == 'owner' || (wsRole(wsId) == 'admin' && resource.data.role == 'member'));
+      }
+    }
+
+    // Truy vấn "workspace của tôi": collectionGroup('members').where('userId', '==', uid).
+    match /{path=**}/members/{uid} {
+      allow read: if signedIn() && resource.data.userId == me();
+    }
+
+    match /boards/{boardId} {
+      // Truy vấn danh sách phải khớp Rules: theo workspaceId kèm visibility, hoặc memberIds array-contains uid.
+      allow read: if resource.data.visibility == 'public' || boardRole(resource.data) != null;
+
+      // Member workspace trở lên tạo bảng, người tạo là board_admin duy nhất lúc đầu.
+      allow create: if wsRole(request.resource.data.workspaceId) in ['owner', 'admin', 'member']
+        && request.resource.data.createdBy == me()
+        && request.resource.data.memberIds == [me()]
+        && request.resource.data.memberRoles.keys().hasOnly([me()])
+        && request.resource.data.memberRoles[me()] == 'board_admin'
+        && request.resource.data.status == 'active'
+        && request.resource.data.version == 0
+        && request.resource.data.visibility in ['private', 'workspace', 'public'];
+
+      // Board Admin sửa thông tin, vai trò, lưu trữ. Mỗi lần sửa tăng version đúng 1.
+      allow update: if boardRole(resource.data) == 'board_admin'
+        && request.resource.data.version == resource.data.version + 1
+        && onlyChanges(['name', 'description', 'color', 'visibility', 'memberIds', 'memberRoles', 'status', 'archivedAt', 'updatedAt', 'version'])
+        && request.resource.data.status in ['active', 'archived'];
+
+      // Xóa 2 bước: chỉ xóa vĩnh viễn bảng đã lưu trữ.
+      allow delete: if boardRole(resource.data) == 'board_admin' && resource.data.status == 'archived';
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

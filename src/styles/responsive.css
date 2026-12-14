@@ -1,0 +1,19 @@
+/* Màn hình hẹp: menu thành ngăn trượt. */
+@media (max-width: 1100px) {
+  .activity { position: absolute; right: 0; top: 0; bottom: 0; z-index: 20; box-shadow: -8px 0 24px #1c1c2112; }
+}
+@media (max-width: 900px) {
+  .sidebar { position: fixed; z-index: 55; left: 0; top: 0; margin-left: 0 !important; box-shadow: 8px 0 30px #1c1c2122; }
+  .app.nav-hidden .sidebar { transform: translateX(-100%); }
+  .app:not(.nav-hidden) .scrim { display: block; position: fixed; inset: 0; background: rgba(20, 20, 30, 0.3); z-index: 54; }
+  .search-btn { width: 30px; padding: 0; justify-content: center; }
+  .search-btn span, .search-btn kbd { display: none; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .dash-grid { grid-template-columns: 1fr; }
+  .page { padding: 18px 16px 32px; }
+  .board-toolbar .desc { display: none; }
+  .trow { grid-template-columns: minmax(0, 1fr) 110px 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

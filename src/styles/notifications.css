@@ -1,0 +1,27 @@
+/* Bảng thông báo: đầu màu chàm đậm, thân nền tím nhạt để nổi hẳn trên nền workspace. */
+.notif-panel {
+  width: 360px; max-height: 470px; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--notif-bg); border: 1px solid var(--pop-line); border-radius: var(--r-lg); box-shadow: var(--pop-shadow);
+}
+.notif-head {
+  display: flex; align-items: center; gap: 8px; padding: 11px 14px;
+  background: var(--notif-head); color: var(--notif-head-ink);
+}
+.notif-head b { font-size: 13.5px; font-weight: 650; }
+.notif-count { font-size: 11.5px; opacity: 0.78; }
+.notif-read-all { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--notif-head-ink); padding: 3px 8px; border-radius: 99px; background: #ffffff22; }
+.notif-read-all:hover { background: #ffffff38; }
+.notif-body { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.notif-row {
+  width: 100%; display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; text-align: left;
+  border-radius: var(--r-sm); border: 1px solid transparent; font-size: 12.5px; color: var(--ink-2);
+}
+.notif-row:hover { background: #ffffffb3; border-color: var(--pop-line); }
+.notif-row.unread { background: var(--notif-unread); border-color: var(--pop-line); color: var(--ink); box-shadow: inset 3px 0 0 var(--accent); }
+.notif-row.unread.kind-due { box-shadow: inset 3px 0 0 var(--notif-due); }
+.notif-text { min-width: 0; }
+.notif-text small { display: block; color: var(--ink-3); font-size: 11.5px; margin-top: 2px; }
+.notif-icon { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--notif-due-soft); color: var(--notif-due); }
+.notif-body .empty { text-align: center; padding: 18px 8px; }
+.badge { box-shadow: 0 0 0 2px var(--surface); }
+.notif-text { flex: 1; }
