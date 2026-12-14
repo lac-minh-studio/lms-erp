@@ -1,6 +1,6 @@
 # Schema Firestore Phase 1
 
-Nguồn: Report03_final, mục 3.3 (mô hình dữ liệu) và 3.4 (quan hệ). Kiểu TypeScript tương ứng ở `src/types/firestore.ts`.
+Nguồn: Report03_final, mục 3.3 (mô hình dữ liệu) và 3.4 (quan hệ). Kiểu TypeScript tương ứng ở `frontend/src/types/firestore.ts`. Rules ở `backend/firestore.rules`.
 
 ## Đối chiếu checklist của mentor
 

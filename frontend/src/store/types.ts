@@ -13,7 +13,9 @@ export type ActionCtx = {
   setData: Dispatch<SetStateAction<Data>>
   setUi: Dispatch<SetStateAction<UI>>
   setOpenCard: (o: OpenCard) => void
-  notify: (msg: string) => void
+  notify: (msg: string, tone?: 'ok' | 'error') => void
+  /** Báo lỗi hoặc thao tác bị chặn, hiện toast màu đỏ. */
+  warn: (msg: string) => void
   user: string
   activeWs: Workspace
   /** Người đăng nhập có quyền Board Admin trên bảng này không (Owner/Admin workspace). */
@@ -102,7 +104,7 @@ export type Store = CardActions &
     closeCard: () => void
     modal: ModalState
     setModal: (m: ModalState) => void
-    notify: (msg: string) => void
+    notify: (msg: string, tone?: 'ok' | 'error') => void
     toggleNav: () => void
     toggleActivity: () => void
     markSeen: (ids: string[]) => void

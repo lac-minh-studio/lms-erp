@@ -1,5 +1,5 @@
 {
-  "name": "trello-clone-phase1",
+  "name": "trello-clone-phase1-frontend",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,8 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "emulators": "firebase emulators:start --project demo-trello-clone --config firebase/firebase.json"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

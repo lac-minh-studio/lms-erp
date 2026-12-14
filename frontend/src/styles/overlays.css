@@ -20,3 +20,8 @@
 .search-results small { font-size: 12px; }
 
 .toast { position: fixed; z-index: 100; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 12.5px; box-shadow: 0 8px 24px #1c1c2133; }
+/* Toast lỗi: nền đỏ đậm để khác toast thành công. */
+.toast.error { background: #b42318; }
+@media (max-width: 480px) {
+  .toast { max-width: calc(100vw - 32px); border-radius: 14px; }
+}

@@ -17,7 +17,7 @@ function undoMove(b: Board, original: Card, listId: string, index: number): Boar
 }
 
 export function cardActions(ctx: ActionCtx): CardActions {
-  const { data, setData, notify, user, adminOn, setOpenCard } = ctx
+  const { data, setData, notify, warn, user, adminOn, setOpenCard } = ctx
   const canEdit = (boardId: string, c: Card) => adminOn(boardId) || c.assignee === user
 
   return {
@@ -51,12 +51,12 @@ export function cardActions(ctx: ActionCtx): CardActions {
 
       // Member chỉ kéo việc của mình và phải theo luật chuyển list của bảng.
       if (!adminOn(boardId)) {
-        if (card.assignee !== user) return notify('Bạn chỉ có thể di chuyển công việc được giao cho mình')
+        if (card.assignee !== user) return warn('Bạn chỉ có thể di chuyển công việc được giao cho mình')
         if (from.id !== to.id) {
-          if (board.rules && !(board.rules[from.id] ?? []).includes(to.id)) return notify('Chuyển danh sách này cần Admin duyệt')
-          if (!board.rules && to.id === board.doneList) return notify('Chỉ Admin được chuyển công việc sang Hoàn thành')
+          if (board.rules && !(board.rules[from.id] ?? []).includes(to.id)) return warn('Chuyển danh sách này cần Admin duyệt')
+          if (!board.rules && to.id === board.doneList) return warn('Chỉ Admin được chuyển công việc sang Hoàn thành')
           if (from.id === board.evidenceFrom && !card.comments.some((x) => DONE_COMMENT.test(x.text)))
-            return notify('Hãy bình luận hoàn thành kèm evidence trước khi gửi review')
+            return warn('Hãy bình luận hoàn thành kèm evidence trước khi gửi review')
         }
       }
 
@@ -88,14 +88,14 @@ export function cardActions(ctx: ActionCtx): CardActions {
           // Lưu lỗi thì đưa card về đúng list và vị trí cũ, giữ nguyên các thay đổi khác trên bảng.
           setData((d) => editBoard(d, boardId, (b) => undoMove(b, item, from.id, fromIndex)))
           const mismatch = err instanceof DataError && err.code === 'ERR_VERSION_MISMATCH'
-          notify(mismatch ? 'Dữ liệu đã thay đổi. Vui lòng thử lại.' : 'Không lưu được, đã đưa công việc về chỗ cũ')
+          warn(mismatch ? 'Dữ liệu đã thay đổi. Vui lòng thử lại.' : 'Không lưu được, đã đưa công việc về chỗ cũ')
         })
     },
 
     archiveCard: (boardId, cardId) => {
       const hit = findCard(data, boardId, cardId)
       if (!hit) return
-      if (!canEdit(boardId, hit.card)) return notify('Chỉ Admin hoặc người phụ trách được lưu trữ công việc')
+      if (!canEdit(boardId, hit.card)) return warn('Chỉ Admin hoặc người phụ trách được lưu trữ công việc')
       setData((d) => withLog(editBoard(d, boardId, (b) => editCard(b, cardId, (x) => ({ ...x, archived: true }))), `đã lưu trữ “${hit.card.title}”`, boardId, cardId))
       setOpenCard(null)
       notify('Đã lưu trữ công việc')
@@ -104,7 +104,7 @@ export function cardActions(ctx: ActionCtx): CardActions {
     restoreCard: (boardId, cardId) => {
       const hit = findCard(data, boardId, cardId)
       if (!hit) return
-      if (!canEdit(boardId, hit.card)) return notify('Chỉ Admin hoặc người phụ trách được khôi phục')
+      if (!canEdit(boardId, hit.card)) return warn('Chỉ Admin hoặc người phụ trách được khôi phục')
       setData((d) => withLog(editBoard(d, boardId, (b) => editCard(b, cardId, (x) => ({ ...x, archived: false }))), `đã khôi phục “${hit.card.title}”`, boardId, cardId))
     },
 
@@ -125,7 +125,7 @@ export function cardActions(ctx: ActionCtx): CardActions {
     toggleDone: (boardId, cardId) => {
       const hit = findCard(data, boardId, cardId)
       if (!hit) return
-      if (!adminOn(boardId)) return notify('Chỉ Admin được xác nhận công việc đã hoàn thành')
+      if (!adminOn(boardId)) return warn('Chỉ Admin được xác nhận công việc đã hoàn thành')
       const { board, list, card } = hit
       const on = !card.done
       const doneTitle = board.lists.find((l) => l.id === board.doneList)?.title ?? 'Done'

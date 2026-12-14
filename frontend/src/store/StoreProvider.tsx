@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { AlertCircle, Check } from 'lucide-react'
 import type { Data } from '../types/domain'
 import { boardRoleOf, canSee, isBoardAdmin, isWsAdmin, roleIn, visibleBoards, workspacesOf, wsMembers } from './access'
 import { loadUi, saveUi, type UI } from './storage'
@@ -32,7 +32,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [ui, setUi] = useState<UI>(loadUi)
   const [openCard, setOpenCard] = useState<OpenCard>(null)
   const [modal, setModal] = useState<ModalState>(null)
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'error' } | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
   // Bản nhận từ nơi khác thì không ghi lại, tránh hai tab ghi qua ghi lại liên tục.
@@ -88,10 +88,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWs.id])
 
-  const notify = (msg: string) => {
-    setToast(msg)
+  // Toast xanh cho thao tác thành công, đỏ cho lỗi hoặc bị chặn quyền, để người dùng phân biệt ngay.
+  const notify = (msg: string, tone: 'ok' | 'error' = 'ok') => {
+    setToast({ msg, tone })
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setToast(''), 2600)
+    timer.current = window.setTimeout(() => setToast(null), 2600)
   }
 
   const adminOn = (boardId: string) => {
@@ -99,7 +100,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return !!b && isBoardAdmin(data, b, user)
   }
 
-  const ctx: ActionCtx = { data, setData, setUi, setOpenCard, notify, user, activeWs, adminOn }
+  const warn = (msg: string) => notify(msg, 'error')
+  const ctx: ActionCtx = { data, setData, setUi, setOpenCard, notify, warn, user, activeWs, adminOn }
 
   const store: Store = {
     ...cardActions(ctx),
@@ -130,7 +132,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     openCard,
     showCard: (boardId, cardId) => {
       const b = allBoards.find((x) => x.id === boardId)
-      if (!b) return notify('Bạn không còn quyền xem công việc này')
+      if (!b) return warn('Bạn không còn quyền xem công việc này')
       if (b.workspaceId !== activeWs.id) setUi((u) => ({ ...u, ws: b.workspaceId }))
       // Phase 1 chưa có ngăn chi tiết card, mở bảng chứa card thay thế.
       if (!phase.cards) return void (location.hash = `#/board/${boardId}`)
@@ -150,9 +152,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     <StoreContext.Provider value={store}>
       {children}
       {toast && (
-        <div className="toast" role="status">
-          <Check size={15} />
-          {toast}
+        <div className={`toast ${toast.tone === 'error' ? 'error' : ''}`} role={toast.tone === 'error' ? 'alert' : 'status'}>
+          {toast.tone === 'error' ? <AlertCircle size={15} /> : <Check size={15} />}
+          {toast.msg}
         </div>
       )}
     </StoreContext.Provider>
