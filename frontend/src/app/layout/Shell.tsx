@@ -15,6 +15,7 @@ import NewBoardModal from '../../features/phase1/boards/NewBoardModal'
 import BoardSettingsModal from '../../features/phase1/boards/BoardSettingsModal'
 import BoardShellPage from '../../features/phase1/boards/BoardShellPage'
 import MembersPage from '../../features/phase1/members/MembersPage'
+import WorkspaceSettingsPage from '../../features/phase1/settings/WorkspaceSettingsPage'
 import InviteModal from '../../features/phase1/members/InviteModal'
 import BoardPage from '../../features/phase2/board/BoardPage'
 import CardDrawer from '../../features/phase2/card/CardDrawer'
@@ -84,18 +85,21 @@ function AppShell() {
   }, [route.name, route.id])
 
   // Chưa thuộc workspace nào (vừa đăng ký): về trang workspace và mở form tạo workspace (SCR-WS-01).
+  // Chế độ firestore thì đợi tải xong mới kết luận là chưa có workspace.
   useEffect(() => {
-    if (s.hasWorkspace) return
+    if (s.hasWorkspace || s.syncing) return
     if (route.name !== 'workspaces') go('#/workspaces')
     if (!s.modal) s.setModal('newWorkspace')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.hasWorkspace])
+  }, [s.hasWorkspace, s.syncing])
 
   let view: ReactNode
-  if (route.name === 'workspaces' || !s.hasWorkspace) view = <AllWorkspacesPage />
+  if (s.syncing && !s.hasWorkspace) view = <div className="splash inline">Đang tải dữ liệu từ máy chủ…</div>
+  else if (route.name === 'workspaces' || !s.hasWorkspace) view = <AllWorkspacesPage />
   else if (route.name === 'boards') view = <BoardsPage />
   else if (route.name === 'board') view = phase.boardDetail ? <BoardPage id={route.id} key={route.id} /> : <BoardShellPage id={route.id} key={route.id} />
   else if (route.name === 'members') view = <MembersPage />
+  else if (route.name === 'settings') view = <WorkspaceSettingsPage key={s.ws.id} />
   else view = <DashboardPage />
 
   return (

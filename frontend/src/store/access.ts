@@ -12,7 +12,11 @@ export const isWsAdmin = (r: WsRole | null | undefined) => r === 'Owner' || r ==
 
 export const findMember = (d: Data, name: string) => d.members.find((m) => m.name === name)
 
-export const roleIn = (d: Data, name: string, wsId: string): WsRole | null => findMember(d, name)?.roles[wsId] ?? null
+/** Workspace còn hoạt động. Workspace Owner đã xóa (xóa mềm) thì không ai còn vai trò trong đó. */
+export const isWsActive = (d: Data, wsId: string) => d.workspaces.find((w) => w.id === wsId)?.status !== 'archived'
+
+export const roleIn = (d: Data, name: string, wsId: string): WsRole | null =>
+  isWsActive(d, wsId) ? (findMember(d, name)?.roles[wsId] ?? null) : null
 
 /**
  * Vai trò thực tế của một người trên bảng, theo 2 cấp của Phase 1.
@@ -46,7 +50,7 @@ export const boardAdminCount = (b: Board) => Object.values(b.memberRoles).filter
 
 export const workspacesOf = (d: Data, name: string): Workspace[] => {
   const m = findMember(d, name)
-  return m ? d.workspaces.filter((w) => m.roles[w.id]) : []
+  return m ? d.workspaces.filter((w) => m.roles[w.id] && w.status !== 'archived') : []
 }
 
 export const visibleBoards = (d: Data, name: string) => d.boards.filter((b) => canSee(d, b, name))

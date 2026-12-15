@@ -37,5 +37,6 @@ Mặc định chạy chế độ mock, không cần Firebase. Tài khoản mẫu
 | Tự tạo `users/{uid}` khi đăng ký | Xong (chế độ firebase, chờ config để chạy thật) |
 | Phân quyền Workspace (Owner, Admin, Member) và Board (Board Admin, Board Member, Board Viewer) | Xong |
 | Bảng: danh sách, tạo, sửa, lưu trữ, khôi phục, xóa 2 bước; khung SCR-BD-03 | Xong |
+| Cài đặt workspace SCR-WS-03: sửa tên, mô tả; xóa có xác nhận, lưu trữ bảng trực thuộc | Xong |
 | Security Rules cho 4 collection | Đã viết, chờ chạy thử trên Emulator hoặc project thật |
-| Đọc ghi workspace, bảng trên Firestore | Chờ config |
+| Đọc ghi workspace, bảng trên Firestore | Đã viết hàm, chờ config để chạy thật |

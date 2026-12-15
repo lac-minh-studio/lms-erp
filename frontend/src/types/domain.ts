@@ -28,6 +28,9 @@ export type Workspace = {
   /** Mã màu nhận diện workspace, dùng ở bộ chuyển và trang tất cả workspace. */
   color: string
   createdBy: string
+  /** archived: Owner đã xóa workspace (xóa mềm). Không ghi là đang hoạt động. */
+  status?: 'active' | 'archived'
+  deletedAt?: string
 }
 
 export type Comment = { by: string; text: string; time: string }

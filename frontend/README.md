@@ -19,8 +19,23 @@ Xem `.env.example`. Ba biến chính:
 | Biến | Giá trị | Ý nghĩa |
 |---|---|---|
 | `VITE_AUTH_MODE` | `mock` (mặc định), `firebase` | mock lưu tài khoản trong trình duyệt. firebase dùng Firebase Auth, SDK chỉ tải ở chế độ này |
-| `VITE_DATA_SOURCE` | `local` (mặc định), `firestore` | Nơi lưu workspace và bảng |
+| `VITE_DATA_SOURCE` | `local` (mặc định), `firestore` | Nơi lưu workspace và bảng. `firestore` cần `VITE_AUTH_MODE=firebase` |
 | `VITE_PHASE` | `1` (mặc định), `2` | Phase 1 ẩn Kanban, card, thông báo, tìm kiếm |
+
+## Ghi Firestore
+
+Action trong `store/actions` đổi giao diện trước, rồi gọi `ctx.sync(...)` để ghi lên Firestore. Ghi lỗi thì hoàn tác và hiện toast đỏ. Chế độ `local` bỏ qua bước ghi. Sau khi đăng nhập ở chế độ `firestore`, app đọc lại workspace, thành viên, bảng bằng `loadRemoteData`.
+
+| Thao tác | Hàm Firestore |
+|---|---|
+| Tạo workspace | `createWorkspaceDoc`: workspace + members/{uid} role owner, cùng batch |
+| Sửa tên, mô tả (SCR-WS-03) | `updateWorkspaceDoc` |
+| Xóa workspace (SCR-WS-03) | `deleteWorkspaceDoc`: lưu trữ mọi bảng đang hoạt động, rồi workspace `status: archived` |
+| Tạo bảng (SCR-BD-02) | `createBoardDoc`: người tạo là `board_admin`, nằm trong `memberIds` |
+| Sửa, lưu trữ, khôi phục, xóa bảng | `updateBoardDoc`, `setBoardStatusDoc`, `deleteBoardDoc` |
+| Danh sách bảng (SCR-BD-01) | `listActiveBoards`: lọc `status == 'active'` |
+
+Chưa nối: đổi vai trò trên bảng (Firestore lưu theo uid), mời thành viên.
 
 ## Deploy Vercel
 
@@ -41,12 +56,15 @@ src/
 │   │   ├── dashboard/    Tổng quan workspace
 │   │   ├── members/      Thành viên, mời, ma trận quyền 2 cấp
 │   │   ├── boards/       SCR-BD-01, SCR-BD-02, cài đặt bảng, khung SCR-BD-03
+│   │   ├── settings/     SCR-WS-03 cài đặt workspace, xóa workspace có xác nhận
 │   │   └── account/      Menu tài khoản, đăng xuất
 │   └── phase2/           Đã có code, đang ẩn: board (Kanban), card, notifications, search, auth (Google)
 ├── services/
 │   ├── firebase.ts       Khởi tạo Firebase SDK từ biến môi trường, nối Emulator
 │   ├── auth/             mockAuth và firebaseAuth cùng hợp đồng AuthService
-│   └── data/             Lớp dữ liệu (localStorage, chờ nối Firestore)
+│   ├── firestore/        Đọc ghi Firestore: workspaces.ts, boards.ts, load.ts (chỉ tải ở chế độ firestore)
+│   ├── remote.ts         Bật tắt chế độ firestore, đổi mã lỗi thành câu tiếng Việt
+│   └── data/             Nơi lưu trên máy: dữ liệu mẫu (local) hoặc bản sao Firestore (firestore)
 ├── store/                Trạng thái, quyền (access.ts), action theo nhóm
 ├── types/                firestore.ts (4 collection theo BA), domain.ts (giao diện)
 └── shared/, styles/

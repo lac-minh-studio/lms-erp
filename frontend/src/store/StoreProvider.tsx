@@ -4,6 +4,7 @@ import type { Data } from '../types/domain'
 import { boardRoleOf, canSee, isBoardAdmin, isWsAdmin, roleIn, visibleBoards, workspacesOf, wsMembers } from './access'
 import { loadUi, saveUi, type UI } from './storage'
 import { dataSource } from '../services/data'
+import { loadRemote, remoteMessage, remoteOn } from '../services/remote'
 import { useAuth } from '../features/phase1/auth/AuthProvider'
 import { phase } from '../app/phases'
 import type { Workspace } from '../types/domain'
@@ -73,6 +74,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [authUser])
 
+  // Chế độ firestore: đăng nhập xong thì tải workspace, thành viên, bảng từ Firestore, thay bản trên máy.
+  const [syncing, setSyncing] = useState(remoteOn)
+  useEffect(() => {
+    if (!remoteOn || !authUser) return
+    let cancelled = false
+    setSyncing(true)
+    loadRemote()
+      .then((api) => api.loadRemoteData())
+      .then((remote) => {
+        if (cancelled) return
+        setData((d) => {
+          // Giữ hồ sơ của chính mình khi chưa thuộc workspace nào, để StoreProvider nhận ra người đăng nhập.
+          const self = remote.members.some((m) => m.email === authUser.email.toLowerCase())
+            ? []
+            : d.members.filter((m) => m.email === authUser.email.toLowerCase()).map((m) => ({ ...m, roles: {} }))
+          return { ...d, ...remote, members: [...remote.members, ...self] }
+        })
+      })
+      .catch((err) => {
+        console.error('[firestore]', err)
+        if (!cancelled) warn(remoteMessage(err))
+      })
+      .finally(() => !cancelled && setSyncing(false))
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser?.uid])
+
   const workspaces = workspacesOf(data, user)
   // Workspace đã lưu không còn quyền vào thì rơi về workspace đầu tiên. Chưa có workspace thì dùng chỗ giữ trống.
   const activeWs = workspaces.find((w) => w.id === ui.ws) ?? workspaces[0] ?? NO_WORKSPACE
@@ -101,7 +131,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   const warn = (msg: string) => notify(msg, 'error')
-  const ctx: ActionCtx = { data, setData, setUi, setOpenCard, notify, warn, user, activeWs, adminOn }
+  const sync: ActionCtx['sync'] = (task, undo) => {
+    if (!remoteOn) return
+    loadRemote()
+      .then(task)
+      .catch((err) => {
+        console.error('[firestore]', err)
+        undo()
+        warn(remoteMessage(err))
+      })
+  }
+  const ctx: ActionCtx = { data, setData, setUi, setOpenCard, notify, warn, user, activeWs, adminOn, sync }
 
   const store: Store = {
     ...cardActions(ctx),
@@ -114,6 +154,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     user,
     ui,
     hasWorkspace: workspaces.length > 0,
+    syncing,
     ws: activeWs,
     workspaces,
     role,

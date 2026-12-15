@@ -45,7 +45,7 @@ export default function BoardSettingsModal({ boardId }: { boardId: string }) {
         Mô tả
         <input value={desc} onChange={(e) => setDesc(e.target.value)} />
       </label>
-      <ColorPicker value={color} onPick={setColor} />
+      <ColorPicker label="Màu nền" value={color} onPick={setColor} />
       <VisibilityField value={visibility} onChange={setVisibility} />
 
       <span className="field">

@@ -1,35 +1,36 @@
+import type { Data } from '../../types/domain'
 import { DataError, type DataSource } from './DataSource'
 
-/**
- * Phần nối Firestore, để Thu tự viết sau khi mentor trả lời về project.
- * Chạy local trước bằng Emulator với projectId demo-trello-clone.
- *
- * Việc cần làm:
- * 1. pnpm add firebase, tạo src/services/firebase.ts: initializeApp, getAuth, getFirestore, getFunctions('asia-southeast1'),
- *    nối Emulator khi VITE_FIREBASE_EMULATOR=true, bật persistentLocalCache để chạy offline.
- * 2. load: trả dữ liệu rỗng ban đầu, dữ liệu thật đến qua subscribe.
- * 3. subscribe: onSnapshot cho workspaces của tôi, boards, lists, cards; gộp lại thành Data rồi gọi onChange.
- *    Truy vấn boards phải khớp Rules: workspaceId kèm visibility, hoặc memberIds array-contains uid.
- * 4. moveCard: runTransaction đọc card, so version với expectedVersion, lệch thì ném DataError ERR_VERSION_MISMATCH.
- *    Khớp thì update listId, position (Lexorank), version + 1, updatedBy = uid, lastEnteredListAt, isCompleted.
- * 5. save: bỏ dần, thay bằng hàm ghi riêng cho từng thao tác (tạo card, sửa card...) hoặc gọi callable v1-*.
- *
- * Tham khảo trello-clone-firebase/README.md, mục "Client ghi thẳng Firestore".
- */
-const notConnected = () => new DataError('ERR_NOT_CONNECTED', 'Chưa nối Firestore')
+/** Bản sao dữ liệu Firestore trên máy, để mở app hiện ngay trong lúc chờ tải lại. Tách khóa với dữ liệu mẫu. */
+const CACHE_KEY = 'trello-phase1-firestore-cache'
 
+const empty = (): Data => ({ workspaces: [], boards: [], members: [], logs: [], user: '' })
+
+/**
+ * Chế độ VITE_DATA_SOURCE=firestore.
+ * Ghi: từng action gọi hàm ở services/firestore qua ctx.sync (Phase 1: workspace, bảng).
+ * Đọc: StoreProvider gọi loadRemoteData sau khi đăng nhập rồi thay dữ liệu trên máy.
+ * Kéo thả card thuộc Phase 2, chưa nối.
+ */
 export const firestoreSource: DataSource = {
   name: 'firestore',
   load: () => {
-    throw notConnected()
+    try {
+      const raw = localStorage.getItem(CACHE_KEY)
+      return raw ? (JSON.parse(raw) as Data) : empty()
+    } catch {
+      return empty()
+    }
   },
-  save: () => {
-    throw notConnected()
+  save: (data) => {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data))
+    } catch {
+      // Trình duyệt chặn lưu trữ thì bỏ qua, dữ liệu vẫn còn trong phiên.
+    }
   },
   moveCard: async () => {
-    throw notConnected()
+    throw new DataError('ERR_NOT_CONNECTED', 'Kéo thả card trên Firestore làm ở Phase 2')
   },
-  subscribe: () => {
-    throw notConnected()
-  },
+  subscribe: () => () => {},
 }

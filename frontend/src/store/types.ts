@@ -1,9 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { Board, BoardRole, Card, Data, Member, Template, Visibility, Workspace, WsRole } from '../types/domain'
 import type { UI } from './storage'
+import type { RemoteApi } from '../services/remote'
 
 export type OpenCard = { boardId: string; cardId: string } | null
-export type ModalState = 'newBoard' | 'invite' | 'newWorkspace' | { kind: 'boardSettings'; boardId: string } | null
+export type ModalState = 'newBoard' | 'invite' | 'newWorkspace' | 'deleteWorkspace' | { kind: 'boardSettings'; boardId: string } | null
 export type NewBoardInput = { name: string; desc: string; template: Template; color: string; visibility: Visibility }
 export type BoardPatch = Partial<Pick<Board, 'name' | 'desc' | 'color' | 'visibility' | 'memberRoles'>>
 
@@ -20,6 +21,11 @@ export type ActionCtx = {
   activeWs: Workspace
   /** Người đăng nhập có quyền Board Admin trên bảng này không (Owner/Admin workspace). */
   adminOn: (boardId: string) => boolean
+  /**
+   * Ghi thay đổi lên Firestore khi bật VITE_DATA_SOURCE=firestore. Chế độ local thì bỏ qua.
+   * Giao diện đã đổi trước (lạc quan). Ghi lỗi thì gọi undo để hoàn tác và hiện toast đỏ.
+   */
+  sync: (task: (api: RemoteApi) => Promise<unknown>, undo: () => void) => void
 }
 
 export type CardActions = {
@@ -52,6 +58,10 @@ export type BoardActions = {
 export type WorkspaceActions = {
   setWs: (id: string) => void
   createWorkspace: (name: string, desc: string, color: string) => string | null
+  /** SCR-WS-03. Owner hoặc Admin sửa tên, mô tả. Trả true khi lưu được. */
+  updateWorkspace: (id: string, patch: { name: string; desc: string }) => boolean
+  /** SCR-WS-03. Chỉ Owner. confirmName phải trùng tên workspace. Trả true khi xóa được. */
+  deleteWorkspace: (id: string, confirmName: string) => boolean
 }
 
 export type MemberActions = {
@@ -77,6 +87,8 @@ export type Store = CardActions &
     ui: UI
     /** false khi người dùng mới đăng ký, chưa tạo hoặc được mời vào workspace nào (SCR-WS-01). */
     hasWorkspace: boolean
+    /** Đang tải dữ liệu từ Firestore sau khi đăng nhập (chỉ ở chế độ firestore). */
+    syncing: boolean
     /** Workspace đang mở. */
     ws: Workspace
     /** Workspace người đăng nhập thuộc về, kể cả với tư cách khách. */

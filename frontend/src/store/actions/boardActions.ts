@@ -7,7 +7,7 @@ import { editBoard, withLog } from './helpers'
 
 // Bảng (SCR-BD-01, SCR-BD-02, SCR-BD-04). Phase 1: danh sách, tạo, sửa, lưu trữ, khôi phục, xóa 2 bước.
 export function boardActions(ctx: ActionCtx): BoardActions {
-  const { data, setData, notify, warn, user, activeWs, adminOn } = ctx
+  const { data, setData, notify, warn, user, activeWs, adminOn, sync } = ctx
   const find = (id: string) => data.boards.find((b) => b.id === id)
 
   return {
@@ -23,6 +23,10 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       const id = uid('b')
       const board = makeBoard(id, { ...input, name: n, desc: input.desc.trim(), memberRoles: { [user]: 'board_admin' }, workspaceId: activeWs.id })
       setData((d) => withLog({ ...d, boards: [...d.boards, board] }, `đã tạo bảng “${n}” trong ${activeWs.name}`, id))
+      sync(
+        (api) => api.createBoardDoc(id, { workspaceId: board.workspaceId, name: n, description: board.desc, color: board.color, visibility: board.visibility }),
+        () => setData((d) => ({ ...d, boards: d.boards.filter((b) => b.id !== id) })),
+      )
       return id
     },
 
@@ -48,6 +52,15 @@ export function boardActions(ctx: ActionCtx): BoardActions {
         return out
       })
       notify('Đã lưu cài đặt bảng')
+      // Firestore lưu memberRoles theo uid, phần đổi vai trò trên bảng sẽ nối khi có màn mời thành viên thật.
+      const { memberRoles: _roles, desc, ...info } = next
+      void _roles
+      if (Object.keys(info).length || desc !== undefined) {
+        sync(
+          (api) => api.updateBoardDoc(boardId, { ...info, ...(desc !== undefined ? { description: desc } : {}) }),
+          () => setData((d) => editBoard(d, boardId, () => b0)),
+        )
+      }
     },
 
     // Gán vai trò trên bảng. role = null là gỡ khỏi danh sách được thêm trực tiếp.
@@ -78,6 +91,10 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       if (!b || b.status === 'archived') return
       setData((d) => withLog(editBoard(d, boardId, (x) => ({ ...x, status: 'archived', archivedAt: new Date().toISOString().slice(0, 10) })), `đã lưu trữ bảng “${b.name}”`, boardId))
       notify(`Đã lưu trữ “${b.name}”. Khôi phục ở mục Đã lưu trữ.`)
+      sync(
+        (api) => api.setBoardStatusDoc(boardId, 'archived'),
+        () => setData((d) => editBoard(d, boardId, (x) => ({ ...x, status: 'active', archivedAt: undefined }))),
+      )
     },
 
     restoreBoard: (boardId) => {
@@ -86,6 +103,10 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       if (!b || b.status === 'active') return
       setData((d) => withLog(editBoard(d, boardId, (x) => ({ ...x, status: 'active', archivedAt: undefined })), `đã khôi phục bảng “${b.name}”`, boardId))
       notify(`Đã khôi phục “${b.name}”`)
+      sync(
+        (api) => api.setBoardStatusDoc(boardId, 'active'),
+        () => setData((d) => editBoard(d, boardId, (x) => ({ ...x, status: 'archived', archivedAt: b.archivedAt }))),
+      )
     },
 
     // Xóa 2 bước theo M5: chỉ xóa vĩnh viễn được bảng đã lưu trữ.
@@ -96,6 +117,10 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       if (b.status !== 'archived') return warn('Hãy lưu trữ bảng trước khi xóa vĩnh viễn')
       setData((d) => ({ ...d, boards: d.boards.filter((x) => x.id !== boardId), logs: d.logs.filter((l) => l.boardId !== boardId) }))
       notify(`Đã xóa vĩnh viễn bảng “${b.name}”`)
+      sync(
+        (api) => api.deleteBoardDoc(boardId),
+        () => setData((d) => ({ ...d, boards: [...d.boards, b] })),
+      )
     },
   }
 }

@@ -26,11 +26,17 @@ export type UserDoc = {
 export type WorkspaceDoc = {
   name: string
   description: string
+  /** Mã màu nhận diện, giao diện dùng ở bộ chuyển workspace. */
+  color?: string
   ownerId: string
+  /** archived: workspace đã bị Owner xóa (xóa mềm), không ai vào được nữa. */
   status: 'active' | 'suspended' | 'archived'
   createdBy: string
   createdAt: Timestamp
   updatedAt: Timestamp
+  /** Có khi Owner xóa workspace ở SCR-WS-03. */
+  deletedAt?: Timestamp
+  deletedBy?: string
 }
 
 /** workspaces/{workspaceId}/members/{uid}. id document trùng uid để tra quyền nhanh. */

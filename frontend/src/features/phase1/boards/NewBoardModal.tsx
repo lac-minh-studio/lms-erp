@@ -38,7 +38,7 @@ export default function NewBoardModal() {
           <option value="dev">Developer: 12 danh sách theo quy trình của team</option>
         </select>
       </label>
-      <ColorPicker value={color} onPick={setColor} />
+      <ColorPicker label="Màu nền" value={color} onPick={setColor} />
       <VisibilityField value={visibility} onChange={setVisibility} />
       <div className="modal-actions">
         <button className="btn" onClick={() => s.setModal(null)}>

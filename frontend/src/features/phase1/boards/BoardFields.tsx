@@ -1,10 +1,10 @@
 import type { Visibility } from '../../../types/domain'
 import { palette } from '../../../shared/lib/colors'
 
-export function ColorPicker({ value, onPick }: { value: string; onPick: (id: string) => void }) {
+export function ColorPicker({ value, onPick, label = 'Màu nhận diện' }: { value: string; onPick: (id: string) => void; label?: string }) {
   return (
     <span className="field">
-      Màu nhận diện
+      {label}
       <span className="swatches">
         {palette.map((c) => (
           <button

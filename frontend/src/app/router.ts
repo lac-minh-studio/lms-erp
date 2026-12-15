@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 
-export type RouteName = 'login' | 'register' | 'workspaces' | 'dashboard' | 'boards' | 'board' | 'members'
+export type RouteName = 'login' | 'register' | 'workspaces' | 'dashboard' | 'boards' | 'board' | 'members' | 'settings'
 export type Route = { name: RouteName; id: string }
 
-const known: RouteName[] = ['workspaces', 'dashboard', 'boards', 'board', 'members']
+const known: RouteName[] = ['workspaces', 'dashboard', 'boards', 'board', 'members', 'settings']
 
 /** Đọc hash dạng #/ten/id. Trang đăng nhập, đăng ký theo route của BA: /auth/login, /auth/register. */
 export function parseHash(hash: string): Route {
@@ -36,4 +36,5 @@ export const routeTitle: Record<RouteName, string> = {
   boards: 'Tất cả bảng',
   board: 'Bảng',
   members: 'Thành viên',
+  settings: 'Cài đặt',
 }
