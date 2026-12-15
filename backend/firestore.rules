@@ -36,6 +36,15 @@ service cloud.firestore {
       return signedIn() && wsRole(wsId) in ['owner', 'admin'];
     }
 
+    function wsPath(wsId) {
+      return /databases/$(database)/documents/workspaces/$(wsId);
+    }
+
+    // Workspace còn hoạt động. Owner xóa workspace thì status chuyển archived (xóa mềm).
+    function wsActive(wsId) {
+      return get(wsPath(wsId)).data.status == 'active';
+    }
+
     // Vai trò trên bảng: Owner/Admin workspace là board_admin; có tên trong memberRoles thì theo đó;
     // Member workspace với bảng visibility workspace mặc định board_member.
     function boardRole(b) {
@@ -69,14 +78,33 @@ service cloud.firestore {
       allow read: if isWsMember(wsId);
       // Tạo workspace: người tạo là Owner, phải tạo kèm document members của chính mình trong cùng batch.
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'description', 'ownerId', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['name', 'description', 'color', 'ownerId', 'status', 'createdBy', 'createdAt', 'updatedAt'])
         && request.resource.data.ownerId == me()
         && request.resource.data.createdBy == me()
         && request.resource.data.status == 'active'
         && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
         && getAfter(memberPath(wsId, me())).data.role == 'owner';
-      allow update: if isWsAdmin(wsId) && onlyChanges(['name', 'description', 'updatedAt']);
+
+      // SCR-WS-03. Owner/Admin sửa tên (2–100 ký tự theo BA), mô tả (tối đa 500) khi workspace còn hoạt động.
+      allow update: if isWsAdmin(wsId) && resource.data.status == 'active'
+        && onlyChanges(['name', 'description', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.updatedAt == request.time;
+
+      // SCR-WS-03. Chỉ Owner xóa, theo kiểu xóa mềm: status archived kèm deletedAt, deletedBy.
+      allow update: if signedIn() && wsRole(wsId) == 'owner' && resource.data.status == 'active'
+        && onlyChanges(['status', 'deletedAt', 'deletedBy', 'updatedAt'])
+        && request.resource.data.status == 'archived'
+        && request.resource.data.deletedBy == me()
+        && request.resource.data.deletedAt == request.time;
+
+      // Không xóa hẳn từ client. Dọn dữ liệu bằng Cloud Function khi backend được deploy.
       allow delete: if false;
 
       match /members/{uid} {
@@ -109,6 +137,7 @@ service cloud.firestore {
 
       // Member workspace trở lên tạo bảng, người tạo là board_admin duy nhất lúc đầu.
       allow create: if wsRole(request.resource.data.workspaceId) in ['owner', 'admin', 'member']
+        && wsActive(request.resource.data.workspaceId)
         && request.resource.data.createdBy == me()
         && request.resource.data.memberIds == [me()]
         && request.resource.data.memberRoles.keys().hasOnly([me()])
@@ -118,7 +147,9 @@ service cloud.firestore {
         && request.resource.data.visibility in ['private', 'workspace', 'public'];
 
       // Board Admin sửa thông tin, vai trò, lưu trữ. Mỗi lần sửa tăng version đúng 1.
+      // Workspace đã xóa thì không sửa hay khôi phục bảng được nữa. Khi xóa workspace, bảng được lưu trữ trước nên vẫn qua.
       allow update: if boardRole(resource.data) == 'board_admin'
+        && wsActive(resource.data.workspaceId)
         && request.resource.data.version == resource.data.version + 1
         && onlyChanges(['name', 'description', 'color', 'visibility', 'memberIds', 'memberRoles', 'status', 'archivedAt', 'updatedAt', 'version'])
         && request.resource.data.status in ['active', 'archived'];

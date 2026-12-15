@@ -34,11 +34,24 @@ Tạo ngay khi đăng ký (SCR-AUTH-01). Id document trùng uid của Firebase A
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | name | string | Có | |
-| description | string | Không | |
+| description | string | Không | Tối đa 500 ký tự |
+| color | string | Không | Mã màu nhận diện trên giao diện |
 | ownerId | string (uid) | Có | Owner hiện tại |
-| status | `'active'` \| `'suspended'` \| `'archived'` | Có | |
+| status | `'active'` \| `'suspended'` \| `'archived'` | Có | `archived` là workspace đã bị Owner xóa |
 | createdBy | string (uid) | Có | |
 | createdAt, updatedAt | Timestamp | Có | |
+| deletedAt, deletedBy | Timestamp, string (uid) | Không | Ghi khi Owner xóa workspace |
+
+Tên workspace 2–100 ký tự (BA SCR-WS-03 mục 2.3.3), Rules kiểm khi tạo và sửa.
+
+### Xóa workspace (SCR-WS-03)
+
+Chỉ Owner, sau khi gõ lại đúng tên. BA mô tả xóa hẳn qua Callable `deleteWorkspace`. Khi chưa deploy Cloud Functions, client xóa mềm (vô hiệu hóa) theo thứ tự:
+
+1. Mọi bảng `status == 'active'` của workspace chuyển `archived`, có `archivedAt`, `version + 1`. Ghi theo batch, tối đa 450 bảng mỗi batch.
+2. Workspace chuyển `status: 'archived'`, ghi `deletedAt`, `deletedBy`.
+
+Bảng làm trước để lỗi giữa chừng thì workspace vẫn còn và chạy lại được. Sau bước 2, Rules chặn sửa workspace, tạo bảng mới và sửa hay khôi phục bảng của workspace đó. Giao diện ẩn workspace với mọi thành viên. Dọn hẳn dữ liệu (members, bảng, card) để Cloud Function `deleteWorkspace` làm khi backend được deploy.
 
 ## workspaces/{workspaceId}/members/{uid}
 
