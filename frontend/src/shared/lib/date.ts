@@ -23,3 +23,6 @@ export function dueInfo(due: string) {
 export const nowText = () => new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
 export const todayText = () => new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })
+
+// "2026-12-18" thành "18/12/2026".
+export const formatDay = (day: string) => new Date(`${day.slice(0, 10)}T00:00:00`).toLocaleDateString('vi-VN')

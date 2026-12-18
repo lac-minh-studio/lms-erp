@@ -5,10 +5,7 @@ import { BATCH_LIMIT, chunk, currentUid } from './shared'
 
 export type WorkspaceInput = { name: string; description: string; color: string }
 
-/**
- * Tạo workspace và document members của người tạo trong cùng một batch.
- * Rules kiểm tra bằng getAfter: người tạo phải là owner ngay khi workspace xuất hiện.
- */
+// Tạo workspace và members/{uid} role owner trong cùng một batch.
 export async function createWorkspaceDoc(id: string, input: WorkspaceInput): Promise<void> {
   const { db } = firebase()
   const uid = currentUid()
@@ -38,14 +35,7 @@ export async function updateWorkspaceDoc(id: string, patch: { name: string; desc
   await updateDoc(doc(db, COLLECTIONS.workspaces, id), { name: patch.name, description: patch.description, updatedAt: serverTimestamp() })
 }
 
-/**
- * SCR-WS-03. Owner xóa workspace theo kiểu xóa mềm:
- * 1. Lưu trữ mọi bảng đang hoạt động của workspace (vô hiệu hóa, không xóa dữ liệu).
- * 2. Đổi workspace sang status archived, ghi deletedAt, deletedBy.
- * Bảng được xử lý trước để nếu lỗi giữa chừng thì workspace vẫn còn và chạy lại được.
- * Dọn hẳn dữ liệu là việc của Cloud Function deleteWorkspace khi backend được deploy.
- * Trả về số bảng đã lưu trữ.
- */
+// SCR-WS-03: xóa mềm. Lưu trữ bảng trước, rồi chuyển workspace sang archived. Trả về số bảng đã lưu trữ.
 export async function deleteWorkspaceDoc(id: string): Promise<number> {
   const { db } = firebase()
   const uid = currentUid()

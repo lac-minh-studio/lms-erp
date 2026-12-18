@@ -6,10 +6,7 @@ import { listMyWorkspaces, listWorkspaceMembers } from './workspaces'
 
 const roleFromDoc: Record<WsRoleDoc, WsRole> = { owner: 'Owner', admin: 'Admin', member: 'Member' }
 
-/**
- * Đọc dữ liệu Phase 1 của người đăng nhập từ Firestore và đổi sang kiểu giao diện.
- * Giao diện định danh thành viên bằng tên hiển thị, nên memberRoles theo uid được đổi sang tên.
- */
+// Tải workspace, thành viên, bảng của người đăng nhập và đổi memberRoles từ uid sang tên.
 export async function loadRemoteData(): Promise<Omit<Data, 'user' | 'logs'>> {
   const memberships = await listMyWorkspaces()
   const members = new Map<string, Member>()

@@ -39,7 +39,7 @@ export default function BoardSettingsModal({ boardId }: { boardId: string }) {
     <Modal title="Cài đặt bảng" sub="Đổi tên, màu nhận diện, chế độ hiển thị và vai trò của từng người trên bảng." onClose={() => s.setModal(null)}>
       <label className="field">
         Tên bảng
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+        <input autoFocus maxLength={100} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
       </label>
       <label className="field">
         Mô tả

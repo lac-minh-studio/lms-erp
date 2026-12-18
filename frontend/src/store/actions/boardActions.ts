@@ -5,7 +5,10 @@ import { makeBoard } from '../seed'
 import type { ActionCtx, BoardActions } from '../types'
 import { editBoard, withLog } from './helpers'
 
-// Bảng (SCR-BD-01, SCR-BD-02, SCR-BD-04). Phase 1: danh sách, tạo, sửa, lưu trữ, khôi phục, xóa 2 bước.
+// BA SCR-BD-01/02/04: tên Board 1–100 ký tự.
+export const BOARD_NAME_MAX = 100
+
+// Bảng: SCR-BD-01, 02, 04, 05.
 export function boardActions(ctx: ActionCtx): BoardActions {
   const { data, setData, notify, warn, user, activeWs, adminOn, sync } = ctx
   const find = (id: string) => data.boards.find((b) => b.id === id)
@@ -14,7 +17,10 @@ export function boardActions(ctx: ActionCtx): BoardActions {
     // Member trở lên tạo được bảng. Người tạo là Board Admin của bảng.
     createBoard: (input) => {
       const n = input.name.trim()
-      if (!n) return null
+      if (!n || n.length > BOARD_NAME_MAX) {
+        warn('Vui lòng nhập tên Board (tối đa 100 ký tự)')
+        return null
+      }
       const r = roleIn(data, user, activeWs.id)
       if (!r || r === 'Guest') {
         warn('Bạn không có quyền tạo bảng trong workspace này')
@@ -38,7 +44,7 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       const next = { ...patch }
       if (next.name !== undefined) {
         const n = next.name.trim()
-        if (!n) return warn('Tên bảng không được để trống')
+        if (!n || n.length > BOARD_NAME_MAX) return warn('Vui lòng nhập tên Board (tối đa 100 ký tự)')
         next.name = n
       }
       if (next.memberRoles) {
@@ -48,11 +54,13 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       const vis = next.visibility ?? b0.visibility
       setData((d) => {
         let out = editBoard(d, boardId, (b) => ({ ...b, ...next }))
+        if (next.name && next.name !== b0.name) out = withLog(out, `đã đổi tên bảng thành “${next.name}”`, boardId)
         if (b0.visibility !== vis) out = withLog(out, vis === 'private' ? 'đã chuyển bảng sang riêng tư' : 'đã mở bảng cho cả workspace', boardId)
         return out
       })
-      notify('Đã lưu cài đặt bảng')
-      // Firestore lưu memberRoles theo uid, phần đổi vai trò trên bảng sẽ nối khi có màn mời thành viên thật.
+      const onlyName = Object.keys(next).length === 1 && next.name !== undefined
+      notify(onlyName ? `Đã đổi tên bảng thành “${next.name}”` : 'Đã lưu cài đặt bảng')
+      // Vai trò trên bảng chưa ghi Firestore vì Firestore lưu theo uid.
       const { memberRoles: _roles, desc, ...info } = next
       void _roles
       if (Object.keys(info).length || desc !== undefined) {
@@ -84,13 +92,13 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       )
     },
 
-    // Lưu trữ: bảng chỉ còn xem, ẩn khỏi sidebar và danh sách chính.
+    // SCR-BD-05: đóng bảng, bảng chỉ còn hiện ở trang Bảng đã lưu trữ.
     archiveBoard: (boardId) => {
       if (!adminOn(boardId)) return warn('Chỉ Board Admin được lưu trữ bảng')
       const b = find(boardId)
       if (!b || b.status === 'archived') return
       setData((d) => withLog(editBoard(d, boardId, (x) => ({ ...x, status: 'archived', archivedAt: new Date().toISOString().slice(0, 10) })), `đã lưu trữ bảng “${b.name}”`, boardId))
-      notify(`Đã lưu trữ “${b.name}”. Khôi phục ở mục Đã lưu trữ.`)
+      notify(`Đã lưu trữ “${b.name}”. Khôi phục ở trang Bảng đã lưu trữ.`)
       sync(
         (api) => api.setBoardStatusDoc(boardId, 'archived'),
         () => setData((d) => editBoard(d, boardId, (x) => ({ ...x, status: 'active', archivedAt: undefined }))),

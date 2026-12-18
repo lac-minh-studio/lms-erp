@@ -1,12 +1,12 @@
-import { Lock, Pencil, Users } from 'lucide-react'
+import { Archive, ArchiveRestore, Lock, Pencil, Users } from 'lucide-react'
 import { useStore } from '../../../store/StoreProvider'
 import { boardRoleLabel } from '../../../store/access'
 import { colorHex } from '../../../shared/lib/colors'
+import { formatDay } from '../../../shared/lib/date'
+import { go } from '../../../app/router'
+import BoardTitle from './BoardTitle'
 
-/**
- * SCR-BD-03 ở Phase 1: chỉ dựng khung rỗng (tiêu đề, quyền, các cột trống).
- * Cột, card, kéo thả đầy đủ nằm ở features/phase2/board, mở khi VITE_PHASE=2.
- */
+// SCR-BD-03 Phase 1: khung rỗng của bảng. Kanban đầy đủ ở features/phase2/board.
 export default function BoardShellPage({ id }: { id: string }) {
   const s = useStore()
   const board = s.data.boards.find((b) => b.id === id)
@@ -23,25 +23,50 @@ export default function BoardShellPage({ id }: { id: string }) {
   }
 
   const role = s.boardRole(board.id)
+  const admin = s.adminOn(board.id)
+  const archived = board.status === 'archived'
   return (
     <div className="board-shell">
       <div className="board-main">
         <div className="board-toolbar">
           <span className="board-dot lg" style={{ background: colorHex(board.color) }} aria-hidden />
-          <h1>{board.name}</h1>
+          <BoardTitle key={board.name} board={board} />
           <span className="access-chip">
             {board.visibility === 'private' ? <Lock size={12} /> : <Users size={12} />}
             {board.visibility === 'private' ? 'Riêng tư' : 'Cả workspace'}
           </span>
           {role && <span className={`role-chip ${role === 'board_admin' ? 'admin' : ''}`}>{boardRoleLabel[role]}</span>}
-          {board.status === 'archived' && <span className="role-chip">Đã lưu trữ</span>}
+          {archived && <span className="role-chip">Đã lưu trữ</span>}
           <span className="spacer" />
-          {s.adminOn(board.id) && board.status === 'active' && (
-            <button className="btn" onClick={() => s.setModal({ kind: 'boardSettings', boardId: board.id })}>
-              <Pencil size={14} /> Cài đặt bảng
-            </button>
+          {admin && !archived && (
+            <>
+              <button className="btn" onClick={() => s.setModal({ kind: 'boardSettings', boardId: board.id })}>
+                <Pencil size={14} /> Cài đặt bảng
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  s.archiveBoard(board.id)
+                  go('#/boards')
+                }}
+              >
+                <Archive size={14} /> Lưu trữ bảng
+              </button>
+            </>
           )}
         </div>
+        {archived && (
+          <div className="archived-banner" role="status">
+            <span>
+              Bảng đã lưu trữ ngày {board.archivedAt ? formatDay(board.archivedAt) : ''}, chỉ còn xem. <a href="#/boards/archived">Xem các bảng đã lưu trữ</a>
+            </span>
+            {admin && (
+              <button className="btn success" onClick={() => s.restoreBoard(board.id)}>
+                <ArchiveRestore size={14} /> Khôi phục
+              </button>
+            )}
+          </div>
+        )}
         <p className="phase-note">Giao diện Kanban (cột, card, kéo thả) thuộc Phase 2. Phase 1 chỉ hiển thị khung của bảng.</p>
         <div className="board-scroll">
           <div className="columns">

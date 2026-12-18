@@ -5,10 +5,7 @@ import { currentUid } from './shared'
 
 export type BoardInput = { workspaceId: string; name: string; description: string; color: string; visibility: VisibilityDoc }
 
-/**
- * SCR-BD-02. Lưu bảng mới vào boards. Người tạo là board_admin duy nhất lúc đầu,
- * nằm trong memberIds để truy vấn "bảng của tôi" bằng array-contains.
- */
+// SCR-BD-02: người tạo là board_admin và nằm trong memberIds.
 export async function createBoardDoc(id: string, input: BoardInput): Promise<void> {
   const { db } = firebase()
   const uid = currentUid()
@@ -54,11 +51,7 @@ export async function deleteBoardDoc(id: string): Promise<void> {
   await deleteDoc(doc(db, COLLECTIONS.boards, id))
 }
 
-/**
- * SCR-BD-01. Bảng theo trạng thái trong một workspace mà người đăng nhập được xem.
- * Truy vấn phải khớp Rules nên tách theo vai trò:
- * Owner/Admin đọc mọi bảng của workspace. Member đọc bảng mở cho workspace, cộng bảng mình được thêm trực tiếp.
- */
+// SCR-BD-01: truy vấn tách theo vai trò để khớp Rules.
 export async function listBoards(workspaceId: string, wsAdmin: boolean, status: ActiveStatusDoc = 'active'): Promise<WithId<BoardDoc>[]> {
   const { db } = firebase()
   const uid = currentUid()

@@ -21,10 +21,7 @@ export type ActionCtx = {
   activeWs: Workspace
   /** Người đăng nhập có quyền Board Admin trên bảng này không (Owner/Admin workspace). */
   adminOn: (boardId: string) => boolean
-  /**
-   * Ghi thay đổi lên Firestore khi bật VITE_DATA_SOURCE=firestore. Chế độ local thì bỏ qua.
-   * Giao diện đã đổi trước (lạc quan). Ghi lỗi thì gọi undo để hoàn tác và hiện toast đỏ.
-   */
+  // Ghi lên Firestore khi bật chế độ firestore. Lỗi thì gọi undo và hiện toast đỏ.
   sync: (task: (api: RemoteApi) => Promise<unknown>, undo: () => void) => void
 }
 

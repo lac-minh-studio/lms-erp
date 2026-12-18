@@ -1,10 +1,7 @@
 // Kiểu dữ liệu giao diện dùng với dữ liệu mẫu. Kiểu document Firestore nằm ở types/firestore.ts.
 // Tên vai trò bám theo tài liệu BA final (RBAC-01).
 
-/**
- * Vai trò trong một workspace. Owner và Admin có quyền Board Admin trên mọi bảng, kể cả bảng riêng tư.
- * Guest (khách của một bảng) thuộc Phase 2, Phase 1 chỉ dùng Owner, Admin, Member.
- */
+// Vai trò trong workspace. Guest thuộc Phase 2.
 export type WsRole = 'Owner' | 'Admin' | 'Member' | 'Guest'
 
 /** Vai trò trong một bảng (Phase 1 làm đủ 3 cấp). */
@@ -74,10 +71,7 @@ export type Board = {
   approveList: string | null
   color: string
   visibility: Visibility
-  /**
-   * Người được thêm trực tiếp vào bảng và vai trò của họ. Bảng riêng tư chỉ những người này xem được.
-   * Owner/Admin workspace luôn là Board Admin nên không cần nằm ở đây. Tối đa 5 board_admin.
-   */
+  // Người được thêm trực tiếp vào bảng và vai trò. Tối đa 5 board_admin.
   memberRoles: Record<string, BoardRole>
   status: ActiveStatus
   archivedAt?: string

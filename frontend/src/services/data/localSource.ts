@@ -9,11 +9,7 @@ export const FAIL_NEXT_MOVE_KEY = 'demo:failNextMove'
 
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
 
-/**
- * Nơi lưu của bản demo: localStorage của trình duyệt.
- * Nhiều tab cùng mở dùng chung dữ liệu, sự kiện storage đóng vai trò như onSnapshot của Firestore.
- * Mất mạng vẫn ghi được vì dữ liệu nằm trên máy, giống hàng đợi offline của Firestore.
- */
+// Bản demo lưu trong localStorage, sự kiện storage đồng bộ giữa các tab.
 export const localSource: DataSource = {
   name: 'local',
 

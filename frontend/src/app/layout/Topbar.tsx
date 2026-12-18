@@ -29,6 +29,12 @@ export function Topbar({ route, onSearch }: { route: Route; onSearch: () => void
                 <span>›</span>
                 <b>{board?.name ?? 'Bảng'}</b>
               </>
+            ) : route.name === 'boards' && route.id === 'archived' ? (
+              <>
+                <a href="#/boards">Bảng</a>
+                <span>›</span>
+                <b>Đã lưu trữ</b>
+              </>
             ) : (
               <b>{routeTitle[route.name]}</b>
             )}

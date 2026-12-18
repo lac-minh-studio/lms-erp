@@ -5,11 +5,7 @@ import { roleLabel } from '../../../store/access'
 import { WS_LIMITS, WS_NAME_ERROR } from '../../../store/actions/workspaceActions'
 import DeleteWorkspaceModal from './DeleteWorkspaceModal'
 
-/**
- * SCR-WS-03 Cài đặt workspace. Theo BA chỉ Owner và Admin vào được.
- * Owner, Admin sửa tên và mô tả. Vùng nguy hiểm (xóa workspace) chỉ Owner thấy.
- * Chuyển Owner, đổi hiển thị và tab Invite Link chưa nằm trong thẻ này.
- */
+// SCR-WS-03: chỉ Owner/Admin vào được, vùng xóa workspace chỉ Owner thấy.
 export default function WorkspaceSettingsPage() {
   const s = useStore()
   if (s.role !== 'Owner' && s.role !== 'Admin') {

@@ -18,13 +18,7 @@ export const isWsActive = (d: Data, wsId: string) => d.workspaces.find((w) => w.
 export const roleIn = (d: Data, name: string, wsId: string): WsRole | null =>
   isWsActive(d, wsId) ? (findMember(d, name)?.roles[wsId] ?? null) : null
 
-/**
- * Vai trò thực tế của một người trên bảng, theo 2 cấp của Phase 1.
- * Owner/Admin workspace: luôn Board Admin, kể cả bảng riêng tư.
- * Có tên trong memberRoles: lấy đúng vai trò đó.
- * Member workspace với bảng chế độ Workspace: mặc định Board Member.
- * Còn lại: không vào được bảng.
- */
+// Vai trò trên bảng: Owner/Admin workspace là Board Admin, sau đó xét memberRoles, rồi Member với bảng mở cho workspace.
 export function boardRoleOf(d: Data, b: Board, name: string): BoardRole | null {
   const r = roleIn(d, name, b.workspaceId)
   if (!r) return null

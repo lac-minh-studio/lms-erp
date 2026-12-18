@@ -25,7 +25,7 @@ export default function NewBoardModal() {
     <Modal title={`Tạo bảng trong ${s.ws.name}`} sub="Bạn là Board Admin của bảng mới. Có thể thêm hoặc đổi tên danh sách sau." onClose={() => s.setModal(null)}>
       <label className="field">
         Tên bảng
-        <input autoFocus value={name} placeholder="Ví dụ: QA Team" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+        <input autoFocus maxLength={100} value={name} placeholder="Ví dụ: QA Team" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
       </label>
       <label className="field">
         Mô tả (không bắt buộc)

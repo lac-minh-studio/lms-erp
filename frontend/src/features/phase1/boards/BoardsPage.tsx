@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Lock, MoreHorizontal, Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { Archive, Lock, MoreHorizontal, Pencil, Plus, Users } from 'lucide-react'
 import { useStore } from '../../../store/StoreProvider'
 import { boardRoleLabel } from '../../../store/access'
 import { boardProgress } from '../../../store/selectors'
@@ -7,11 +6,10 @@ import { colorHex } from '../../../shared/lib/colors'
 import { Popover } from '../../../shared/ui'
 import type { Board } from '../../../types/domain'
 
-/** SCR-BD-01: danh sách bảng của workspace đang mở, kèm mục bảng đã lưu trữ. */
+// SCR-BD-01: bảng đang hoạt động của workspace. Bảng đã lưu trữ ở SCR-BD-05.
 export default function BoardsPage() {
   const s = useStore()
   const canCreate = s.role !== 'Guest'
-  const [showArchived, setShowArchived] = useState(false)
 
   const access = (b: Board) => {
     const direct = Object.keys(b.memberRoles).length
@@ -23,13 +21,18 @@ export default function BoardsPage() {
       <div className="page-head">
         <div>
           <h1>Bảng trong {s.ws.name}</h1>
-          <p className="muted">Mỗi team một bảng riêng. Bảng lưu trữ chỉ còn xem và không hiện ở thanh bên.</p>
+          <p className="muted">Mỗi team một bảng riêng. Bảng đã lưu trữ chuyển sang trang riêng.</p>
         </div>
-        {canCreate && (
-          <button className="btn primary" onClick={() => s.setModal('newBoard')}>
-            <Plus size={15} /> Tạo bảng
-          </button>
-        )}
+        <span className="head-actions">
+          <a className="btn" href="#/boards/archived">
+            <Archive size={14} /> Đã lưu trữ ({s.archivedBoards.length})
+          </a>
+          {canCreate && (
+            <button className="btn primary" onClick={() => s.setModal('newBoard')}>
+              <Plus size={15} /> Tạo bảng
+            </button>
+          )}
+        </span>
       </div>
 
       <div className="board-grid">
@@ -105,38 +108,6 @@ export default function BoardsPage() {
         </div>
       )}
 
-      {s.archivedBoards.length > 0 && (
-        <section className="panel archived-panel">
-          <button className="section-toggle" onClick={() => setShowArchived((v) => !v)} aria-expanded={showArchived}>
-            {showArchived ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-            Đã lưu trữ ({s.archivedBoards.length})
-          </button>
-          {showArchived &&
-            s.archivedBoards.map((b) => (
-              <div className="archived-row" key={b.id}>
-                <span>
-                  <span className="board-dot" style={{ background: colorHex(b.color) }} /> <b>{b.name}</b>
-                  <small className="muted"> · lưu trữ {b.archivedAt ?? ''}</small>
-                </span>
-                {s.adminOn(b.id) && (
-                  <span className="row-actions">
-                    <button className="btn" onClick={() => s.restoreBoard(b.id)}>
-                      <ArchiveRestore size={14} /> Khôi phục
-                    </button>
-                    <button
-                      className="btn danger"
-                      onClick={() => {
-                        if (window.confirm(`Xóa vĩnh viễn bảng “${b.name}”? Không khôi phục được.`)) s.deleteBoard(b.id)
-                      }}
-                    >
-                      <Trash2 size={14} /> Xóa vĩnh viễn
-                    </button>
-                  </span>
-                )}
-              </div>
-            ))}
-        </section>
-      )}
     </div>
   )
 }

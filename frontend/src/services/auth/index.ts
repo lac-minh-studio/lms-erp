@@ -4,10 +4,7 @@ import { mockAuth } from './mockAuth'
 export { AuthError, type AuthService, type AuthUser, type RegisterInput } from './AuthService'
 export { DEMO_PASSWORD } from './mockAuth'
 
-/**
- * Bản Firebase chỉ tải khi VITE_AUTH_MODE=firebase. Chế độ mock không phải tải Firebase SDK,
- * trang mở nhanh hơn khoảng 300 KB.
- */
+// Chỉ tải Firebase SDK khi VITE_AUTH_MODE=firebase.
 function lazyFirebaseAuth(): AuthService {
   const load = () => import('./firebaseAuth').then((m) => m.firebaseAuth)
   return {

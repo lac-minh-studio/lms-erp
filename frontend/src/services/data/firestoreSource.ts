@@ -6,12 +6,7 @@ const CACHE_KEY = 'trello-phase1-firestore-cache'
 
 const empty = (): Data => ({ workspaces: [], boards: [], members: [], logs: [], user: '' })
 
-/**
- * Chế độ VITE_DATA_SOURCE=firestore.
- * Ghi: từng action gọi hàm ở services/firestore qua ctx.sync (Phase 1: workspace, bảng).
- * Đọc: StoreProvider gọi loadRemoteData sau khi đăng nhập rồi thay dữ liệu trên máy.
- * Kéo thả card thuộc Phase 2, chưa nối.
- */
+// Chế độ firestore: máy chỉ giữ bản sao, ghi đọc thật đi qua services/firestore.
 export const firestoreSource: DataSource = {
   name: 'firestore',
   load: () => {

@@ -13,11 +13,7 @@ export class AuthError extends Error {
   }
 }
 
-/**
- * Hợp đồng chung cho lớp đăng nhập. Có 2 bản:
- * mockAuth lưu tài khoản trong localStorage để chạy ngay khi chưa có config,
- * firebaseAuth dùng Firebase Auth thật (hoặc Emulator).
- */
+// Hợp đồng đăng nhập chung cho mockAuth (localStorage) và firebaseAuth.
 export interface AuthService {
   readonly mode: 'mock' | 'firebase'
   /** Nghe thay đổi đăng nhập. Gọi ngay một lần với trạng thái hiện tại, kể cả sau khi tải lại trang. */

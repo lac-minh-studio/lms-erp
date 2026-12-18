@@ -55,7 +55,7 @@ src/
 │   │   ├── workspaces/   Danh sách, tạo workspace
 │   │   ├── dashboard/    Tổng quan workspace
 │   │   ├── members/      Thành viên, mời, ma trận quyền 2 cấp
-│   │   ├── boards/       SCR-BD-01, SCR-BD-02, cài đặt bảng, khung SCR-BD-03
+│   │   ├── boards/       SCR-BD-01, 02, khung 03, cài đặt bảng, SCR-BD-05 bảng đã lưu trữ
 │   │   ├── settings/     SCR-WS-03 cài đặt workspace, xóa workspace có xác nhận
 │   │   └── account/      Menu tài khoản, đăng xuất
 │   └── phase2/           Đã có code, đang ẩn: board (Kanban), card, notifications, search, auth (Google)

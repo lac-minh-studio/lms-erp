@@ -1,4 +1,4 @@
-import { FolderKanban, LayoutDashboard, Layers, Lock, Plus, Settings, Users } from 'lucide-react'
+import { Archive, FolderKanban, LayoutDashboard, Layers, Lock, Plus, Settings, Users } from 'lucide-react'
 import { useStore } from '../../store/StoreProvider'
 import { colorHex } from '../../shared/lib/colors'
 import type { Route } from '../router'
@@ -32,8 +32,12 @@ export function Sidebar({ route }: { route: Route }) {
             <a className={`nav-item ${active('dashboard')}`} href="#/">
               <LayoutDashboard size={16} /> Tổng quan
             </a>
-            <a className={`nav-item ${active('boards')}`} href="#/boards">
+            <a className={`nav-item ${route.name === 'boards' && !route.id ? 'active' : ''}`} href="#/boards">
               <FolderKanban size={16} /> Tất cả bảng
+            </a>
+            <a className={`nav-item ${route.name === 'boards' && route.id === 'archived' ? 'active' : ''}`} href="#/boards/archived">
+              <Archive size={16} /> Bảng đã lưu trữ
+              {s.archivedBoards.length > 0 && <span className="right count">{s.archivedBoards.length}</span>}
             </a>
             <a className={`nav-item ${active('members')}`} href="#/members">
               <Users size={16} /> Thành viên

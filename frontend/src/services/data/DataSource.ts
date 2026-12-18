@@ -22,11 +22,7 @@ export class DataError extends Error {
   }
 }
 
-/**
- * Hợp đồng giữa giao diện và nơi lưu dữ liệu.
- * Bản demo dùng localSource (localStorage). Khi nối Firestore chỉ cần viết firestoreSource theo đúng hợp đồng này,
- * StoreProvider và các action không phải sửa.
- */
+// Hợp đồng giữa giao diện và nơi lưu dữ liệu (localSource hoặc firestoreSource).
 export interface DataSource {
   readonly name: 'local' | 'firestore'
   /** Dữ liệu ban đầu khi mở app. */

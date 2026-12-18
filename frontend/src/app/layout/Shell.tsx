@@ -16,6 +16,7 @@ import BoardSettingsModal from '../../features/phase1/boards/BoardSettingsModal'
 import BoardShellPage from '../../features/phase1/boards/BoardShellPage'
 import MembersPage from '../../features/phase1/members/MembersPage'
 import WorkspaceSettingsPage from '../../features/phase1/settings/WorkspaceSettingsPage'
+import ArchivedBoardsPage from '../../features/phase1/boards/ArchivedBoardsPage'
 import InviteModal from '../../features/phase1/members/InviteModal'
 import BoardPage from '../../features/phase2/board/BoardPage'
 import CardDrawer from '../../features/phase2/card/CardDrawer'
@@ -96,7 +97,7 @@ function AppShell() {
   let view: ReactNode
   if (s.syncing && !s.hasWorkspace) view = <div className="splash inline">Đang tải dữ liệu từ máy chủ…</div>
   else if (route.name === 'workspaces' || !s.hasWorkspace) view = <AllWorkspacesPage />
-  else if (route.name === 'boards') view = <BoardsPage />
+  else if (route.name === 'boards') view = route.id === 'archived' ? <ArchivedBoardsPage /> : <BoardsPage />
   else if (route.name === 'board') view = phase.boardDetail ? <BoardPage id={route.id} key={route.id} /> : <BoardShellPage id={route.id} key={route.id} />
   else if (route.name === 'members') view = <MembersPage />
   else if (route.name === 'settings') view = <WorkspaceSettingsPage key={s.ws.id} />

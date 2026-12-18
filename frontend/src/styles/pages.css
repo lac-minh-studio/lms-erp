@@ -114,3 +114,24 @@
 .btn.danger-solid:disabled { opacity: 0.45; cursor: not-allowed; }
 .consequences { margin: 0 0 14px; padding-left: 18px; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
 .confirm-name { color: var(--ink); overflow-wrap: anywhere; }
+
+/* SCR-BD-05 Bảng đã lưu trữ */
+.head-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.back-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-3); margin-bottom: 6px; }
+.back-link:hover { color: var(--ink); }
+.archived-page { max-width: 860px; }
+.archived-list { list-style: none; margin: 0; padding: 4px 16px; }
+.archived-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
+.archived-item:first-child { border-top: 0; }
+.archived-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #fff; opacity: 0.45; flex: none; }
+.archived-info { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.archived-info a { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.btn.success { color: #1f7a4d; border-color: color-mix(in srgb, #1f7a4d 35%, var(--line)); }
+.btn.success:hover:not(:disabled) { background: #eaf6ef; }
+.nav-item .count { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 99px; background: var(--side-bg-2); }
+.archived-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 16px 10px; padding: 10px 14px; border-radius: var(--r-md); background: #fff7e6; border: 1px solid #f1d9a6; font-size: 13px; }
+
+/* Đổi tên nhanh trên header bảng */
+.title-btn { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 6px; margin-left: -6px; cursor: text; max-width: 100%; text-align: left; }
+.title-btn:hover { background: rgba(0, 0, 0, 0.05); }
+.title-input { font-size: 17px; font-weight: 650; padding: 2px 6px; margin-left: -6px; border: 1px solid var(--accent); border-radius: 6px; max-width: 100%; min-width: 0; }
