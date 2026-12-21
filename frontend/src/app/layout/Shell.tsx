@@ -13,6 +13,7 @@ import DashboardPage from '../../features/phase1/dashboard/DashboardPage'
 import BoardsPage from '../../features/phase1/boards/BoardsPage'
 import NewBoardModal from '../../features/phase1/boards/NewBoardModal'
 import BoardSettingsModal from '../../features/phase1/boards/BoardSettingsModal'
+import BoardMembersModal from '../../features/phase1/boards/BoardMembersModal'
 import BoardShellPage from '../../features/phase1/boards/BoardShellPage'
 import MembersPage from '../../features/phase1/members/MembersPage'
 import WorkspaceSettingsPage from '../../features/phase1/settings/WorkspaceSettingsPage'
@@ -87,15 +88,17 @@ function AppShell() {
 
   // Chưa thuộc workspace nào (vừa đăng ký): về trang workspace và mở form tạo workspace (SCR-WS-01).
   // Chế độ firestore thì đợi tải xong mới kết luận là chưa có workspace.
+  // Khách (chỉ có bảng được chia sẻ) và link bảng public thì không ép tạo workspace.
   useEffect(() => {
-    if (s.hasWorkspace || s.syncing) return
+    if (s.hasWorkspace || s.syncing || route.name === 'board') return
     if (route.name !== 'workspaces') go('#/workspaces')
-    if (!s.modal) s.setModal('newWorkspace')
+    if (!s.modal && !s.sharedBoards.length) s.setModal('newWorkspace')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.hasWorkspace, s.syncing])
+  }, [s.hasWorkspace, s.syncing, route.name === 'board'])
 
   let view: ReactNode
   if (s.syncing && !s.hasWorkspace) view = <div className="splash inline">Đang tải dữ liệu từ máy chủ…</div>
+  else if (route.name === 'board' && !s.hasWorkspace) view = <BoardShellPage id={route.id} key={route.id} />
   else if (route.name === 'workspaces' || !s.hasWorkspace) view = <AllWorkspacesPage />
   else if (route.name === 'boards') view = route.id === 'archived' ? <ArchivedBoardsPage /> : <BoardsPage />
   else if (route.name === 'board') view = phase.boardDetail ? <BoardPage id={route.id} key={route.id} /> : <BoardShellPage id={route.id} key={route.id} />
@@ -120,6 +123,7 @@ function AppShell() {
       {s.modal === 'invite' && <InviteModal />}
       {s.modal === 'newWorkspace' && <NewWorkspaceModal />}
       {typeof s.modal === 'object' && s.modal?.kind === 'boardSettings' && <BoardSettingsModal boardId={s.modal.boardId} />}
+      {typeof s.modal === 'object' && s.modal?.kind === 'boardMembers' && <BoardMembersModal boardId={s.modal.boardId} />}
     </div>
   )
 }

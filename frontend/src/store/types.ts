@@ -4,7 +4,7 @@ import type { UI } from './storage'
 import type { RemoteApi } from '../services/remote'
 
 export type OpenCard = { boardId: string; cardId: string } | null
-export type ModalState = 'newBoard' | 'invite' | 'newWorkspace' | 'deleteWorkspace' | { kind: 'boardSettings'; boardId: string } | null
+export type ModalState = 'newBoard' | 'invite' | 'newWorkspace' | 'deleteWorkspace' | { kind: 'boardSettings'; boardId: string } | { kind: 'boardMembers'; boardId: string } | null
 export type NewBoardInput = { name: string; desc: string; template: Template; color: string; visibility: Visibility }
 export type BoardPatch = Partial<Pick<Board, 'name' | 'desc' | 'color' | 'visibility' | 'memberRoles'>>
 
@@ -22,7 +22,8 @@ export type ActionCtx = {
   /** Người đăng nhập có quyền Board Admin trên bảng này không (Owner/Admin workspace). */
   adminOn: (boardId: string) => boolean
   // Ghi lên Firestore khi bật chế độ firestore. Lỗi thì gọi undo và hiện toast đỏ.
-  sync: (task: (api: RemoteApi) => Promise<unknown>, undo: () => void) => void
+  // reload: tải lại dữ liệu sau khi Cloud Function ghi xong.
+  sync: (task: (api: RemoteApi) => Promise<unknown>, undo: () => void, opts?: { reload?: boolean }) => void
 }
 
 export type CardActions = {
@@ -46,7 +47,9 @@ export type ListActions = {
 export type BoardActions = {
   createBoard: (input: NewBoardInput) => string | null
   updateBoard: (boardId: string, patch: BoardPatch) => void
-  setBoardRole: (boardId: string, name: string, role: BoardRole | null) => void
+  addBoardMember: (boardId: string, email: string, role: BoardRole) => boolean
+  setBoardRole: (boardId: string, name: string, role: BoardRole) => void
+  removeBoardMember: (boardId: string, name: string) => void
   archiveBoard: (boardId: string) => void
   restoreBoard: (boardId: string) => void
   deleteBoard: (boardId: string) => void
@@ -103,6 +106,8 @@ export type Store = CardActions &
     boardRole: (boardId: string) => BoardRole | null
     /** Bảng đang hoạt động xem được ở mọi workspace, dùng cho thông báo, tìm kiếm và trang tất cả workspace. */
     allBoards: Board[]
+    // Bảng tôi là Single-Board Guest, ở workspace mình không thuộc.
+    sharedBoards: Board[]
     /** Thành viên workspace đang mở. */
     members: Member[]
     canSee: (board: Board, name?: string) => boolean

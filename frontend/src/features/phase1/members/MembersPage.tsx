@@ -39,13 +39,19 @@ export default function MembersPage() {
       .join(', ')
   }
 
-  // Admin không đổi được Owner và Admin khác. Owner đổi được mọi người trừ chính mình.
-  const canManage = (m: Member) => {
-    if (!s.isAdmin || m.name === s.user) return false
+  // BA SCR-WS-04: chỉ Owner đổi vai trò. Owner gỡ được Admin và Member, Admin chỉ gỡ Member.
+  const canChangeRole = (m: Member) => s.role === 'Owner' && m.name !== s.user && m.roles[ws] !== 'Owner'
+  const canRemove = (m: Member) => {
     const r = m.roles[ws]
-    if (r === 'Owner') return false
-    return r !== 'Admin' || s.role === 'Owner'
+    if (m.name === s.user || r === 'Owner') return false
+    return s.role === 'Owner' || (s.role === 'Admin' && r === 'Member')
   }
+
+  // Single-Board Guest của các bảng trong workspace này.
+  const guests = s.data.members
+    .filter((m) => !m.roles[ws])
+    .map((m) => ({ m, boards: wsBoards.filter((b) => b.status === 'active' && b.memberRoles[m.name] && s.canSee(b)) }))
+    .filter((g) => g.boards.length > 0)
 
   return (
     <div className="page">
@@ -89,7 +95,7 @@ export default function MembersPage() {
         </div>
         {s.members.map((m) => {
           const r = m.roles[ws]
-          const manage = canManage(m)
+          const manage = canChangeRole(m)
           return (
             <div className="trow four" key={m.email}>
               <span className="person">
@@ -122,7 +128,7 @@ export default function MembersPage() {
               </span>
 
               <span className="end">
-                {manage && (
+                {canRemove(m) && (
                   <button
                     className="icon-btn"
                     title={`Gỡ khỏi ${s.ws.name}`}
@@ -143,13 +149,40 @@ export default function MembersPage() {
         })}
       </section>
 
-      <PermTable title="Cấp Workspace" cols={['Owner', 'Admin', 'Member']} rows={workspacePermissions} />
-      <PermTable title="Cấp Board" cols={['Board Admin', 'Board Member', 'Board Viewer']} rows={boardPermissions} />
+      {guests.length > 0 && (
+        <section className="panel table">
+          <div className="trow thead guests">
+            <span>Khách (Single-Board Guest)</span>
+            <span>Bảng được mời</span>
+          </div>
+          {guests.map(({ m, boards }) => (
+            <div className="trow guests" key={m.email}>
+              <span className="person">
+                <Avatar name={m.name} size={30} />
+                <span>
+                  <b>
+                    {m.name}
+                    <span className="guest-tag">Khách</span>
+                  </b>
+                  <small className="muted">
+                    {m.email}
+                    {m.pending && ' · chờ đăng ký'}
+                  </small>
+                </span>
+              </span>
+              <span className="muted small">{boards.map((b) => `${b.name} (${boardRoleLabel[b.memberRoles[m.name] === 'board_admin' ? 'board_member' : b.memberRoles[m.name]]})`).join(', ')}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <PermTable title="Cấp Workspace" cols={['Owner', 'Admin', 'Member', 'Khách']} rows={workspacePermissions} />
+      <PermTable title="Cấp Board" cols={['Board Admin', 'Board Member', 'Viewer', 'Người xem Public']} rows={boardPermissions} />
     </div>
   )
 }
 
-/** Bảng ma trận quyền: mỗi hàng là một thao tác, mỗi cột là một vai trò. */
+// Ma trận quyền: mỗi hàng là một thao tác, mỗi cột là một vai trò.
 function PermTable({ title, cols, rows }: { title: string; cols: string[]; rows: PermRow[] }) {
   return (
     <section className="panel table">

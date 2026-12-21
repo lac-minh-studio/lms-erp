@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, Check } from 'lucide-react'
 import type { Data } from '../types/domain'
-import { boardRoleOf, canSee, isBoardAdmin, isWsAdmin, roleIn, visibleBoards, workspacesOf, wsMembers } from './access'
+import { boardRoleOf, canSee, guestBoards, isBoardAdmin, isWsAdmin, roleIn, visibleBoards, workspacesOf, wsMembers } from './access'
 import { loadUi, saveUi, type UI } from './storage'
 import { dataSource } from '../services/data'
 import { loadRemote, remoteMessage, remoteOn } from '../services/remote'
@@ -74,22 +74,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [authUser])
 
-  // Chế độ firestore: đăng nhập xong thì tải workspace, thành viên, bảng từ Firestore, thay bản trên máy.
+  // Chế độ firestore: tải workspace, thành viên, bảng từ Firestore và thay bản trên máy.
   const [syncing, setSyncing] = useState(remoteOn)
+  const reloadRemote = async () => {
+    if (!remoteOn || !authUser) return
+    const remote = await (await loadRemote()).loadRemoteData()
+    setData((d) => {
+      // Giữ hồ sơ của chính mình khi chưa thuộc workspace nào.
+      const self = remote.members.some((m) => m.email === authUser.email.toLowerCase())
+        ? []
+        : d.members.filter((m) => m.email === authUser.email.toLowerCase()).map((m) => ({ ...m, roles: {} }))
+      return { ...d, ...remote, members: [...remote.members, ...self] }
+    })
+  }
+  const reloadRef = useRef(reloadRemote)
+  reloadRef.current = reloadRemote
+
   useEffect(() => {
     if (!remoteOn || !authUser) return
     let cancelled = false
     setSyncing(true)
+    const since = new Date()
+    let stop: (() => void) | undefined
     loadRemote()
-      .then((api) => api.loadRemoteData())
-      .then((remote) => {
+      // Nhận lời mời đang chờ theo email trước khi tải dữ liệu.
+      .then((api) => api.claimInvitesFn({}).catch(() => null).then(() => api))
+      .then(async (api) => {
+        await reloadRef.current()
         if (cancelled) return
-        setData((d) => {
-          // Giữ hồ sơ của chính mình khi chưa thuộc workspace nào, để StoreProvider nhận ra người đăng nhập.
-          const self = remote.members.some((m) => m.email === authUser.email.toLowerCase())
-            ? []
-            : d.members.filter((m) => m.email === authUser.email.toLowerCase()).map((m) => ({ ...m, roles: {} }))
-          return { ...d, ...remote, members: [...remote.members, ...self] }
+        // Quyền đổi ở máy khác: tải lại ngay, bảng đang mở tự chặn nếu mất quyền.
+        stop = api.watchPermissionUpdates(since, (e) => {
+          if (e.action === 'ACCESS_REVOKED') warn('Quyền truy cập của bạn vừa bị thu hồi')
+          else notify('Quyền của bạn vừa được cập nhật')
+          reloadRef.current().catch((err) => console.error('[firestore]', err))
         })
       })
       .catch((err) => {
@@ -99,6 +116,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .finally(() => !cancelled && setSyncing(false))
     return () => {
       cancelled = true
+      stop?.()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser?.uid])
@@ -131,10 +149,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   const warn = (msg: string) => notify(msg, 'error')
-  const sync: ActionCtx['sync'] = (task, undo) => {
+  const sync: ActionCtx['sync'] = (task, undo, opts) => {
     if (!remoteOn) return
     loadRemote()
       .then(task)
+      .then(() => (opts?.reload ? reloadRemote() : undefined))
       .catch((err) => {
         console.error('[firestore]', err)
         undo()
@@ -167,6 +186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return b ? boardRoleOf(data, b, user) : null
     },
     allBoards,
+    sharedBoards: guestBoards(data, user),
     members: wsMembers(data, activeWs.id),
     canSee: (b, name = user) => canSee(data, b, name),
     adminOn,

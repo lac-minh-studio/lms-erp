@@ -1,6 +1,7 @@
 import type { BoardRole } from '../../types/domain'
-import { uid } from '../../shared/lib/id'
-import { LIMITS, boardAdminCount, boardRoleLabel, roleIn } from '../access'
+import { isEmail, uid } from '../../shared/lib/id'
+import { LIMITS, boardAdminCount, boardRoleLabel, isWsAdmin, roleIn } from '../access'
+import { nameFromEmail } from './memberActions'
 import { makeBoard } from '../seed'
 import type { ActionCtx, BoardActions } from '../types'
 import { editBoard, withLog } from './helpers'
@@ -55,7 +56,7 @@ export function boardActions(ctx: ActionCtx): BoardActions {
       setData((d) => {
         let out = editBoard(d, boardId, (b) => ({ ...b, ...next }))
         if (next.name && next.name !== b0.name) out = withLog(out, `đã đổi tên bảng thành “${next.name}”`, boardId)
-        if (b0.visibility !== vis) out = withLog(out, vis === 'private' ? 'đã chuyển bảng sang riêng tư' : 'đã mở bảng cho cả workspace', boardId)
+        if (b0.visibility !== vis) out = withLog(out, vis === 'private' ? 'đã chuyển bảng sang riêng tư' : vis === 'public' ? 'đã mở bảng public, chỉ đọc với người ngoài' : 'đã mở bảng cho cả workspace', boardId)
         return out
       })
       const onlyName = Object.keys(next).length === 1 && next.name !== undefined
@@ -72,24 +73,101 @@ export function boardActions(ctx: ActionCtx): BoardActions {
     },
 
     // Gán vai trò trên bảng. role = null là gỡ khỏi danh sách được thêm trực tiếp.
-    setBoardRole: (boardId, name, role: BoardRole | null) => {
-      if (!adminOn(boardId)) return warn('Chỉ Board Admin được đổi vai trò trên bảng')
+    // SCR-BD-04: thêm người vào bảng. Người ngoài workspace thành Single-Board Guest (tối đa Board Member).
+    addBoardMember: (boardId, email, role) => {
+      const b = find(boardId)
+      if (!b) return false
+      if (!adminOn(boardId)) {
+        warn('Chỉ Board Admin được thêm thành viên')
+        return false
+      }
+      const e = email.trim().toLowerCase()
+      if (!isEmail(e)) {
+        warn('Email không hợp lệ')
+        return false
+      }
+      const person = data.members.find((m) => m.email.toLowerCase() === e)
+      const wsRole = person ? roleIn(data, person.name, b.workspaceId) : null
+      if (isWsAdmin(wsRole)) {
+        warn('Owner/Admin workspace đã là Board Admin của mọi bảng')
+        return false
+      }
+      if (person && b.memberRoles[person.name]) {
+        warn('Người này đã ở trong bảng')
+        return false
+      }
+      if (!wsRole && role === 'board_admin') {
+        warn('Single-Board Guest chỉ là Board Member hoặc Board Viewer')
+        return false
+      }
+      if (role === 'board_admin' && boardAdminCount(b) >= LIMITS.boardAdminsPerBoard) {
+        warn('Bảng đã đạt giới hạn 5 Board Admin')
+        return false
+      }
+      const before = data
+      const name = person?.name ?? nameFromEmail(e)
+      setData((d) =>
+        withLog(
+          {
+            ...editBoard(d, boardId, (x) => ({ ...x, memberRoles: { ...x.memberRoles, [name]: role } })),
+            members: person ? d.members : [...d.members, { name, email: e, pending: true, roles: {} }],
+          },
+          `đã thêm ${name} vào bảng với vai trò ${boardRoleLabel[role]}${wsRole ? '' : ' (khách)'}`,
+          boardId,
+        ),
+      )
+      notify(person ? `Đã thêm ${name}${wsRole ? '' : ' làm khách của bảng'}` : `Đã mời ${e}, chờ người này đăng ký`)
+      sync(
+        (api) => api.inviteBoardMemberFn({ boardId, email: e, role }),
+        () => setData(() => before),
+        { reload: true },
+      )
+      return true
+    },
+
+    // SCR-BD-04: đổi vai trò trên bảng. Không đổi Owner/Admin workspace, Guest không lên Board Admin.
+    setBoardRole: (boardId, name, role: BoardRole) => {
       const b = find(boardId)
       if (!b) return
-      if (role === 'board_admin' && b.memberRoles[name] !== 'board_admin' && boardAdminCount(b) >= LIMITS.boardAdminsPerBoard) {
-        return warn(`Mỗi bảng tối đa ${LIMITS.boardAdminsPerBoard} Board Admin`)
-      }
+      if (!adminOn(boardId)) return warn('Chỉ Board Admin được đổi vai trò trên bảng')
+      const wsRole = roleIn(data, name, b.workspaceId)
+      if (isWsAdmin(wsRole)) return warn('Không đổi được vai trò của Owner/Admin workspace trên bảng')
+      const current = b.memberRoles[name]
+      if (!current) return warn('Người này chưa ở trong bảng')
+      if (!wsRole && role === 'board_admin') return warn('Single-Board Guest chỉ là Board Member hoặc Board Viewer')
+      if (role === current) return
+      if (role === 'board_admin' && boardAdminCount(b) >= LIMITS.boardAdminsPerBoard) return warn('Bảng đã đạt giới hạn 5 Board Admin')
+      const put = (r: BoardRole) => setData((d) => editBoard(d, boardId, (x) => ({ ...x, memberRoles: { ...x.memberRoles, [name]: r } })))
+      put(role)
+      setData((d) => withLog(d, `đã đặt ${name} làm ${boardRoleLabel[role]}`, boardId))
+      notify(`${name} giờ là ${boardRoleLabel[role]} trên bảng`)
+      const uid = data.members.find((m) => m.name === name)?.uid
+      sync((api) => (uid ? api.updateBoardMemberRoleFn({ boardId, userId: uid, role }) : Promise.resolve()), () => put(current))
+    },
+
+    // SCR-BD-04: gỡ khỏi bảng hoặc tự rời bảng. Không gỡ được Owner/Admin workspace (RBAC-09).
+    removeBoardMember: (boardId, name) => {
+      const b = find(boardId)
+      if (!b) return
+      const self = name === user
+      if (!self && !adminOn(boardId)) return warn('Chỉ Board Admin được gỡ thành viên')
+      if (isWsAdmin(roleIn(data, name, b.workspaceId))) return warn('Không thể gỡ Owner/Admin workspace khỏi bảng')
+      if (!b.memberRoles[name]) return warn('Người này chưa ở trong bảng')
+      const before = data
       setData((d) =>
         withLog(
           editBoard(d, boardId, (x) => {
             const { [name]: _old, ...rest } = x.memberRoles
             void _old
-            return { ...x, memberRoles: role ? { ...rest, [name]: role } : rest }
+            return { ...x, memberRoles: rest }
           }),
-          role ? `đã đặt ${name} làm ${boardRoleLabel[role]}` : `đã gỡ ${name} khỏi bảng`,
+          self ? 'đã rời bảng' : `đã gỡ ${name} khỏi bảng`,
           boardId,
         ),
       )
+      notify(self ? `Bạn đã rời bảng “${b.name}”` : `Đã gỡ ${name} khỏi bảng`)
+      const uid = data.members.find((m) => m.name === name)?.uid
+      sync((api) => (uid ? api.removeBoardMemberFn({ boardId, userId: uid }) : Promise.resolve()), () => setData(() => before))
     },
 
     // SCR-BD-05: đóng bảng, bảng chỉ còn hiện ở trang Bảng đã lưu trữ.

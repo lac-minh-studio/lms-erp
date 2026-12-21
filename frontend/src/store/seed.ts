@@ -18,8 +18,13 @@ const seedRoles: Member['roles'][] = [
   { 'ws-sanpham': 'Member' },
 ]
 
-const seedMembers = (): Member[] =>
-  names.map((name, i) => ({ name, email: `${emailIds[i]}@team.vn`, roles: seedRoles[i] }))
+// Hà Phương là khách hàng, không thuộc workspace nào: Single-Board Guest của bảng Website Khách hàng A.
+export const GUEST_NAME = 'Hà Phương'
+
+const seedMembers = (): Member[] => [
+  ...names.map((name, i) => ({ name, email: `${emailIds[i]}@team.vn`, roles: seedRoles[i] })),
+  { name: GUEST_NAME, email: 'haphuong@khachhang-a.vn', roles: {} },
+]
 
 const card = (id: string, title: string, assignee: string, dueOffset: number | null, extra: Partial<Card> = {}): Card => ({
   id,
@@ -209,8 +214,8 @@ const clientBoard = (): Board => ({
   doneList: 'done',
   approveList: 'review',
   color: 'amber',
-  visibility: 'workspace',
-  memberRoles: {},
+  visibility: 'public',
+  memberRoles: { [GUEST_NAME]: 'board_member' },
   status: 'active',
 })
 

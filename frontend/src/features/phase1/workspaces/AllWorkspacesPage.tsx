@@ -1,6 +1,6 @@
 import { ArrowRight, FolderKanban, Plus, Users } from 'lucide-react'
 import { useStore } from '../../../store/StoreProvider'
-import { roleLabel } from '../../../store/access'
+import { accessLabel, roleLabel } from '../../../store/access'
 import { cardRows, isDoneRow, summarizeWorkspace } from '../../../store/selectors'
 import { colorHex } from '../../../shared/lib/colors'
 import { daysUntil, todayText } from '../../../shared/lib/date'
@@ -50,6 +50,22 @@ export default function AllWorkspacesPage() {
           </div>
         ))}
       </div>
+
+      {s.sharedBoards.length > 0 && (
+        <section className="panel shared-boards">
+          <h2>Bảng được chia sẻ với bạn</h2>
+          <p className="muted small">Bạn là khách của các bảng này, không thuộc workspace chứa bảng.</p>
+          <ul>
+            {s.sharedBoards.map((b) => (
+              <li key={b.id}>
+                <span className="board-dot" style={{ background: colorHex(b.color) }} aria-hidden />
+                <a href={`#/board/${b.id}`}>{b.name}</a>
+                <span className="role-chip">{accessLabel(s.data, b, s.user)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="ws-grid">
         {summaries.map((x) => {

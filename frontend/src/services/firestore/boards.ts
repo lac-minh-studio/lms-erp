@@ -1,15 +1,16 @@
-import { collection, deleteDoc, doc, getDocs, increment, query, serverTimestamp, setDoc, updateDoc, where, type QueryConstraint } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDocs, increment, query, serverTimestamp, updateDoc, where, writeBatch, type QueryConstraint } from 'firebase/firestore'
 import { firebase } from '../firebase'
-import { COLLECTIONS, type ActiveStatusDoc, type BoardDoc, type VisibilityDoc, type WithId } from '../../types/firestore'
+import { COLLECTIONS, type ActiveStatusDoc, type BoardDoc, type BoardRoleDoc, type VisibilityDoc, type WithId } from '../../types/firestore'
 import { currentUid } from './shared'
 
 export type BoardInput = { workspaceId: string; name: string; description: string; color: string; visibility: VisibilityDoc }
 
 // SCR-BD-02: người tạo là board_admin và nằm trong memberIds.
 export async function createBoardDoc(id: string, input: BoardInput): Promise<void> {
-  const { db } = firebase()
+  const { db, auth } = firebase()
   const uid = currentUid()
-  await setDoc(doc(db, COLLECTIONS.boards, id), {
+  const batch = writeBatch(db)
+  batch.set(doc(db, COLLECTIONS.boards, id), {
     workspaceId: input.workspaceId,
     name: input.name,
     description: input.description,
@@ -24,6 +25,34 @@ export async function createBoardDoc(id: string, input: BoardInput): Promise<voi
     updatedAt: serverTimestamp(),
     version: 0,
   })
+  // Rules chỉ cho người tạo tự ghi vai trò board_admin của mình trong cùng batch.
+  batch.set(doc(db, COLLECTIONS.boards, id, COLLECTIONS.members, uid), {
+    boardId: id,
+    workspaceId: input.workspaceId,
+    userId: uid,
+    role: 'board_admin',
+    isGuest: false,
+    fullName: auth.currentUser?.displayName ?? '',
+    email: auth.currentUser?.email ?? '',
+    addedBy: uid,
+    joinedAt: serverTimestamp(),
+  })
+  await batch.commit()
+}
+
+// Bảng tôi được thêm trực tiếp, gồm cả bảng ở workspace khác khi là Single-Board Guest.
+export async function listMyBoards(): Promise<WithId<BoardDoc>[]> {
+  const { db } = firebase()
+  const snap = await getDocs(query(collection(db, COLLECTIONS.boards), where('memberIds', 'array-contains', currentUid())))
+  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as BoardDoc) }))
+}
+
+export type BoardMemberDoc = { userId: string; role: BoardRoleDoc; isGuest: boolean; fullName: string; email: string }
+
+export async function listBoardMembers(boardId: string): Promise<BoardMemberDoc[]> {
+  const { db } = firebase()
+  const snap = await getDocs(collection(db, COLLECTIONS.boards, boardId, COLLECTIONS.members))
+  return snap.docs.map((d) => d.data() as BoardMemberDoc)
 }
 
 export type BoardPatchDoc = Partial<Pick<BoardDoc, 'name' | 'description' | 'color' | 'visibility'>>

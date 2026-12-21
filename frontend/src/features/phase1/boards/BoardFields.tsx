@@ -30,6 +30,7 @@ export function VisibilityField({ value, onChange }: { value: Visibility; onChan
       <select value={value} onChange={(e) => onChange(e.target.value as Visibility)}>
         <option value="workspace">Workspace · mọi thành viên trong workspace xem được</option>
         <option value="private">Riêng tư · người được thêm vào bảng và Owner/Admin</option>
+        <option value="public">Public · ai có link cũng xem được, chỉ đọc</option>
       </select>
     </label>
   )

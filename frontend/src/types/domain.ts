@@ -12,8 +12,8 @@ export type ActiveStatus = 'active' | 'archived'
 
 export type Priority = 'Cao' | 'Vừa' | 'Thấp'
 
-/** workspace: mọi thành viên workspace xem được. private: chỉ người có vai trò trong board.memberRoles và Owner/Admin. */
-export type Visibility = 'workspace' | 'private'
+// workspace: cả workspace. private: người được thêm và Owner/Admin. public: ai có link cũng xem, chỉ đọc.
+export type Visibility = 'workspace' | 'private' | 'public'
 
 /** Mẫu danh sách khi tạo bảng mới. */
 export type Template = 'basic' | 'dev'
@@ -80,6 +80,8 @@ export type Board = {
 export type Member = {
   name: string
   email: string
+  // uid Firebase, chỉ có ở chế độ firestore.
+  uid?: string
   pending?: boolean
   /** Vai trò theo từng workspace. Không có khóa nghĩa là không thuộc workspace đó. */
   roles: Record<string, WsRole>

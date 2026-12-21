@@ -34,8 +34,10 @@ Action trong `store/actions` đổi giao diện trước, rồi gọi `ctx.sync(
 | Tạo bảng (SCR-BD-02) | `createBoardDoc`: người tạo là `board_admin`, nằm trong `memberIds` |
 | Sửa, lưu trữ, khôi phục, xóa bảng | `updateBoardDoc`, `setBoardStatusDoc`, `deleteBoardDoc` |
 | Danh sách bảng (SCR-BD-01) | `listActiveBoards`: lọc `status == 'active'` |
+| Mời, đổi vai trò, gỡ thành viên workspace và bảng | Gọi Cloud Functions qua `services/firestore/members.ts`, xong thì tải lại dữ liệu |
+| Quyền bị đổi ở máy khác | `watchPermissionUpdates` nghe `permissionUpdates` rồi tải lại ngay |
 
-Chưa nối: đổi vai trò trên bảng (Firestore lưu theo uid), mời thành viên.
+Tài khoản mẫu ở chế độ mock: `haphuong@khachhang-a.vn` là Single-Board Guest của bảng Website Khách hàng A (bảng Public). Nếu trình duyệt còn dữ liệu cũ, bấm "Đặt lại dữ liệu mẫu" trong menu tài khoản để nạp lại.
 
 ## Deploy Vercel
 

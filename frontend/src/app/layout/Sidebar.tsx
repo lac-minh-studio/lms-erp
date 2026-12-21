@@ -1,4 +1,4 @@
-import { Archive, FolderKanban, LayoutDashboard, Layers, Lock, Plus, Settings, Users } from 'lucide-react'
+import { Archive, FolderKanban, Globe, LayoutDashboard, Layers, Lock, Plus, Settings, Users } from 'lucide-react'
 import { useStore } from '../../store/StoreProvider'
 import { colorHex } from '../../shared/lib/colors'
 import type { Route } from '../router'
@@ -62,6 +62,7 @@ export function Sidebar({ route }: { route: Route }) {
               <a key={b.id} className={`nav-item ${route.name === 'board' && route.id === b.id ? 'active' : ''}`} href={`#/board/${b.id}`}>
                 <span className="board-dot" style={{ background: colorHex(b.color) }} /> {b.name}
                 {b.visibility === 'private' && <Lock size={12} className="right muted" aria-label="Riêng tư" />}
+                {b.visibility === 'public' && <Globe size={12} className="right muted" aria-label="Public" />}
               </a>
             ))}
             {!s.boards.length && (
