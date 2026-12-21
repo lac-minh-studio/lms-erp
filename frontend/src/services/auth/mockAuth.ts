@@ -21,12 +21,21 @@ const seedAccounts: Omit<Account, 'passwordHash'>[] = [
   { uid: 'u-thanhthu', email: 'thanhthu@team.vn', fullName: 'Thanh Thu' },
   { uid: 'u-giabao', email: 'giabao@team.vn', fullName: 'Gia Bảo' },
   { uid: 'u-khanhlinh', email: 'khanhlinh@team.vn', fullName: 'Khánh Linh' },
+  { uid: 'u-haphuong', email: 'haphuong@khachhang-a.vn', fullName: 'Hà Phương' },
 ]
 
 async function accounts(): Promise<Account[]> {
   try {
-    const saved = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || 'null')
-    if (Array.isArray(saved)) return saved
+    const saved = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || 'null') as Account[] | null
+    if (Array.isArray(saved)) {
+      // Bổ sung tài khoản mẫu mới thêm sau (ví dụ khách Hà Phương) cho trình duyệt đã lưu danh sách cũ.
+      const missing = seedAccounts.filter((a) => !saved.some((x) => x.email === a.email))
+      if (!missing.length) return saved
+      const h = await hash(DEMO_PASSWORD)
+      const list = [...saved, ...missing.map((a) => ({ ...a, passwordHash: h }))]
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list))
+      return list
+    }
   } catch {
     // Hỏng thì tạo lại từ tài khoản mẫu.
   }

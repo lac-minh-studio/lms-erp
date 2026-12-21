@@ -1,94 +1,115 @@
-import type { Data, Member, WsRole } from '../../types/domain'
+import type { Member, WsRole } from '../../types/domain'
 import { isEmail } from '../../shared/lib/id'
 import { LIMITS, findMember, isWsAdmin, roleIn } from '../access'
 import type { ActionCtx, MemberActions } from '../types'
 
-/** Tên hiển thị tạm lấy từ phần trước @ của email. */
-const nameFromEmail = (e: string) => e.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\p{L}/gu, (ch) => ch.toUpperCase())
+// Tên tạm lấy từ phần trước @ của email, dùng cho người chưa có tài khoản.
+export const nameFromEmail = (e: string) => e.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\p{L}/gu, (ch) => ch.toUpperCase())
 
-// Thành viên workspace (SCR-WS-04). Phase 1 dùng 3 vai trò Owner, Admin, Member.
+const toDocRole = (r: WsRole) => (r === 'Admin' ? 'admin' : 'member') as 'admin' | 'member'
+
+// SCR-WS-04 theo BA: Owner mời, đổi vai trò, gỡ. Admin mời và gỡ Member. Member chỉ xem.
 export function memberActions(ctx: ActionCtx): MemberActions {
-  const { data, setData, notify, warn, user, activeWs } = ctx
+  const { data, setData, notify, warn, user, activeWs, sync } = ctx
   const ws = activeWs.id
   const myRole = roleIn(data, user, ws)
-  const iAmAdmin = isWsAdmin(myRole)
+  const admins = () => data.members.filter((m) => m.roles[ws] === 'Admin').length
 
-  /** Admin không được hạ hoặc gỡ Admin khác và Owner. Chỉ Owner làm được (BA final CF2 bước 04). */
-  const canManage = (target: Member) => {
-    const r = target.roles[ws]
-    if (r === 'Owner') return false
-    if (r === 'Admin' && myRole !== 'Owner') return false
-    return true
-  }
-
-  const adminsExceptOwner = (d: Data) => d.members.filter((m) => m.roles[ws] === 'Admin').length
+  const dropFromWorkspace = (name: string) =>
+    setData((d) => ({
+      ...d,
+      members: d.members.map((m) => {
+        if (m.name !== name) return m
+        const { [ws]: _gone, ...roles } = m.roles
+        void _gone
+        return { ...m, roles }
+      }),
+      // Gỡ luôn vai trò trên các bảng của workspace này để thu hồi quyền ngay.
+      boards: d.boards.map((b) => {
+        if (b.workspaceId !== ws || !b.memberRoles[name]) return b
+        const { [name]: _r, ...rest } = b.memberRoles
+        void _r
+        return { ...b, memberRoles: rest }
+      }),
+    }))
 
   return {
     addMember: (email, role) => {
       const e = email.trim().toLowerCase()
       if (!isEmail(e)) {
-        warn('Email chưa hợp lệ')
+        warn('Email không hợp lệ')
         return false
       }
-      if (!iAmAdmin) {
+      if (!isWsAdmin(myRole)) {
         warn('Chỉ Owner hoặc Admin được mời thành viên')
+        return false
+      }
+      const finalRole: WsRole = role === 'Admin' ? 'Admin' : 'Member'
+      if (finalRole === 'Admin' && myRole !== 'Owner') {
+        warn('Chỉ Owner được mời người làm Admin')
+        return false
+      }
+      if (finalRole === 'Admin' && admins() >= LIMITS.adminsPerWorkspace) {
+        warn('Workspace đã đạt giới hạn 5 Admin.')
         return false
       }
       const existing = data.members.find((m) => m.email.toLowerCase() === e)
       if (existing?.roles[ws]) {
-        warn('Người này đã có trong workspace')
+        warn('Người này đã là thành viên Workspace.')
         return false
       }
-      const finalRole: WsRole = role === 'Admin' ? 'Admin' : 'Member'
-      if (finalRole === 'Admin' && adminsExceptOwner(data) >= LIMITS.adminsPerWorkspace) {
-        warn(`Workspace đã đủ ${LIMITS.adminsPerWorkspace} Admin`)
-        return false
-      }
+      const before = data.members
       const name = existing?.name ?? nameFromEmail(e)
       setData((d) => ({
         ...d,
         members: existing
-          ? d.members.map((m) => (m.name === name ? { ...m, roles: { ...m.roles, [ws]: finalRole } } : m))
+          ? d.members.map((m) => (m.name === name ? { ...m, pending: m.pending, roles: { ...m.roles, [ws]: finalRole } } : m))
           : [...d.members, { name, email: e, pending: true, roles: { [ws]: finalRole } }],
       }))
-      notify(existing ? `Đã thêm ${name} vào ${activeWs.name}` : 'Đã gửi lời mời tham gia workspace')
+      notify(existing ? `Đã thêm ${name} vào ${activeWs.name}` : `Đã mời ${e}, chờ người này đăng ký`)
+      sync(
+        (api) => api.inviteWorkspaceMemberFn({ workspaceId: ws, email: e, role: toDocRole(finalRole) }),
+        () => setData((d) => ({ ...d, members: before })),
+        { reload: true },
+      )
       return true
     },
 
     setMemberRole: (name, role) => {
-      if (!iAmAdmin) return warn('Chỉ Owner hoặc Admin được đổi vai trò')
       const target = findMember(data, name)
-      if (!target || !target.roles[ws]) return
-      if (!canManage(target)) return warn('Admin không đổi được vai trò của Owner hoặc Admin khác')
-      if (role === 'Owner') return warn('Chuyển Owner làm ở phần cài đặt workspace')
-      if (role === 'Admin' && target.roles[ws] !== 'Admin' && adminsExceptOwner(data) >= LIMITS.adminsPerWorkspace)
-        return warn(`Workspace đã đủ ${LIMITS.adminsPerWorkspace} Admin`)
-      setData((d) => ({ ...d, members: d.members.map((m) => (m.name === name ? { ...m, roles: { ...m.roles, [ws]: role } } : m)) }))
+      const current = target?.roles[ws]
+      if (!target || !current) return
+      if (current === 'Owner') return warn('Không thể thay đổi vai trò Owner')
+      if (name === user) return warn('Không tự đổi vai trò của mình')
+      if (myRole !== 'Owner') return warn('Bạn không có quyền thay đổi vai trò này')
+      if (role !== 'Admin' && role !== 'Member') return
+      if (role === current) return
+      if (role === 'Admin' && admins() >= LIMITS.adminsPerWorkspace) return warn('Workspace đã đạt giới hạn 5 Admin.')
+      const setRole = (r: WsRole) => setData((d) => ({ ...d, members: d.members.map((m) => (m.name === name ? { ...m, roles: { ...m.roles, [ws]: r } } : m)) }))
+      setRole(role)
+      notify(`${name} giờ là ${role}`)
+      sync(
+        (api) => (target.uid ? api.updateWorkspaceMemberRoleFn({ workspaceId: ws, userId: target.uid, role: toDocRole(role) }) : Promise.resolve()),
+        () => setRole(current),
+      )
     },
 
-    // Chỉ gỡ khỏi workspace đang mở, kèm vai trò trên các bảng của workspace đó. Quyền ở workspace khác giữ nguyên.
     removeMember: (name) => {
-      if (!iAmAdmin) return warn('Chỉ Owner hoặc Admin được gỡ thành viên')
-      if (name === user) return warn('Bạn không thể tự gỡ mình')
-      const target = findMember(data, name)
-      if (!target) return
-      if (!canManage(target)) return warn('Admin không gỡ được Owner hoặc Admin khác')
-      setData((d) => ({
-        ...d,
-        members: d.members.map((m) => {
-          if (m.name !== name) return m
-          const { [ws]: _gone, ...roles } = m.roles
-          void _gone
-          return { ...m, roles }
-        }),
-        boards: d.boards.map((b) => {
-          if (b.workspaceId !== ws || !b.memberRoles[name]) return b
-          const { [name]: _r, ...rest } = b.memberRoles
-          void _r
-          return { ...b, memberRoles: rest }
-        }),
-      }))
-      notify(`Đã gỡ ${name} khỏi ${activeWs.name}`)
+      const target: Member | undefined = findMember(data, name)
+      const r = target?.roles[ws]
+      if (!target || !r) return
+      if (r === 'Owner') return warn('Không thể xóa Owner. Chuyển quyền Owner trước.')
+      const self = name === user
+      if (!self && myRole !== 'Owner' && !(myRole === 'Admin' && r === 'Member')) {
+        return warn(myRole === 'Admin' ? 'Admin không thể xóa Admin khác. Liên hệ Owner.' : 'Bạn không có quyền xóa thành viên này')
+      }
+      const before = data
+      dropFromWorkspace(name)
+      notify(self ? `Bạn đã rời ${activeWs.name}` : `Đã gỡ ${name} khỏi ${activeWs.name}`)
+      sync(
+        (api) => (target.uid ? api.removeWorkspaceMemberFn({ workspaceId: ws, userId: target.uid }) : Promise.resolve()),
+        () => setData(() => before),
+      )
     },
   }
 }

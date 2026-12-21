@@ -1,6 +1,6 @@
-import { Archive, ArchiveRestore, Lock, Pencil, Users } from 'lucide-react'
+import { Archive, ArchiveRestore, Globe, Lock, Pencil, UserPlus, Users } from 'lucide-react'
 import { useStore } from '../../../store/StoreProvider'
-import { boardRoleLabel } from '../../../store/access'
+import { accessLabel } from '../../../store/access'
 import { colorHex } from '../../../shared/lib/colors'
 import { formatDay } from '../../../shared/lib/date'
 import { go } from '../../../app/router'
@@ -32,12 +32,17 @@ export default function BoardShellPage({ id }: { id: string }) {
           <span className="board-dot lg" style={{ background: colorHex(board.color) }} aria-hidden />
           <BoardTitle key={board.name} board={board} />
           <span className="access-chip">
-            {board.visibility === 'private' ? <Lock size={12} /> : <Users size={12} />}
-            {board.visibility === 'private' ? 'Riêng tư' : 'Cả workspace'}
+            {board.visibility === 'private' ? <Lock size={12} /> : board.visibility === 'public' ? <Globe size={12} /> : <Users size={12} />}
+            {board.visibility === 'private' ? 'Riêng tư' : board.visibility === 'public' ? 'Public' : 'Cả workspace'}
           </span>
-          {role && <span className={`role-chip ${role === 'board_admin' ? 'admin' : ''}`}>{boardRoleLabel[role]}</span>}
+          <span className={`role-chip ${role === 'board_admin' ? 'admin' : ''}`}>{accessLabel(s.data, board, s.user)}</span>
           {archived && <span className="role-chip">Đã lưu trữ</span>}
           <span className="spacer" />
+          {role && (
+            <button className="btn" onClick={() => s.setModal({ kind: 'boardMembers', boardId: board.id })}>
+              <UserPlus size={14} /> Thành viên
+            </button>
+          )}
           {admin && !archived && (
             <>
               <button className="btn" onClick={() => s.setModal({ kind: 'boardSettings', boardId: board.id })}>

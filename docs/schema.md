@@ -82,14 +82,47 @@ Id document là uid để Rules tra quyền bằng một lần đọc.
 | createdAt, updatedAt | Timestamp | Có | |
 | version | number | Có | Tăng 1 mỗi lần sửa, chống ghi đè |
 
-## Phân quyền 2 cấp
+## boards/{boardId}/members/{uid}
+
+Bản chi tiết của memberRoles để hiện danh sách thành viên bảng. Cloud Functions ghi cùng lúc với `memberIds`, `memberRoles` trong một transaction.
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| boardId, workspaceId | string | |
+| userId | string (uid) | |
+| role | `'board_admin'` \| `'board_member'` \| `'viewer'` | Guest tối đa board_member |
+| isGuest | boolean | true: Single-Board Guest, không thuộc workspace |
+| fullName, email | string | Chép từ users để hiện tên Guest mà không cần đọc users |
+| addedBy | string (uid) | |
+| joinedAt | Timestamp | |
+
+## Lời mời chờ đăng ký
+
+`workspaces/{id}/invites/{inviteId}` và `boards/{id}/invites/{inviteId}`: email chưa có tài khoản. Trường: `email`, `scope`, `workspaceId`, `boardId`, `role`, `status` (`pending` \| `accepted`), `invitedBy`, `createdAt`. Sau khi đăng nhập, client gọi `claimInvites` để vào workspace hoặc bảng. Gửi email mời (Resend) làm ở bước sau.
+
+## permissionUpdates/{id}
+
+Tín hiệu PERMISSION_UPDATED (RBAC-10). Cloud Functions ghi mỗi khi thêm, đổi vai trò, gỡ. Client nghe `targetUserId == uid` để tải lại quyền ngay.
+
+| Trường | Mô tả |
+|---|---|
+| targetUserId | uid người bị đổi quyền |
+| action | `MEMBER_ADDED` \| `ROLE_CHANGED` \| `ACCESS_REVOKED` |
+| workspaceId, boardId | Phạm vi |
+| newRole | Vai trò mới hoặc null |
+| createdAt, expireAt | expireAt dùng cho TTL 7 ngày |
+
+## Phân quyền 2 cấp (RBAC)
 
 | Vai trò trên bảng thực tế | Khi nào |
 |---|---|
-| board_admin | Owner/Admin workspace (mọi bảng, kể cả riêng tư), hoặc được gán trong memberRoles |
-| board_member | Được gán, hoặc là Member workspace và bảng có visibility = workspace |
+| board_admin | Owner/Admin workspace (mọi bảng, kể cả riêng tư), hoặc thành viên workspace được gán board_admin |
+| board_member | Được gán; hoặc Member workspace với bảng workspace/public; Guest được gán board_admin cũng chỉ tính board_member |
 | viewer | Được gán viewer |
-| Không vào được | Bảng private mà không có tên trong memberRoles |
+| Người xem Public | Bảng public đang hoạt động: ai cũng đọc, kể cả chưa đăng nhập, không ghi được |
+| Không vào được | Còn lại |
+
+Thêm, đổi vai trò, gỡ thành viên ở cả 2 cấp chỉ qua Cloud Functions. Client chỉ tự ghi vai trò của chính mình khi tạo workspace (owner) hoặc tạo bảng (board_admin). Rules đọc vai trò ở mỗi request nên quyền bị thu hồi có hiệu lực ngay ở lần đọc kế tiếp.
 
 ## Dữ liệu mẫu để thử trên Firestore Console
 

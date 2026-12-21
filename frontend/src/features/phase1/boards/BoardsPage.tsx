@@ -1,4 +1,4 @@
-import { Archive, Lock, MoreHorizontal, Pencil, Plus, Users } from 'lucide-react'
+import { Archive, Globe, Lock, MoreHorizontal, Pencil, Plus, Users } from 'lucide-react'
 import { useStore } from '../../../store/StoreProvider'
 import { boardRoleLabel } from '../../../store/access'
 import { boardProgress } from '../../../store/selectors'
@@ -13,7 +13,7 @@ export default function BoardsPage() {
 
   const access = (b: Board) => {
     const direct = Object.keys(b.memberRoles).length
-    return b.visibility === 'private' ? `${direct} người được thêm` : 'Cả workspace'
+    return b.visibility === 'private' ? `${direct} người được thêm` : b.visibility === 'public' ? 'Public · chỉ đọc với người ngoài' : 'Cả workspace'
   }
 
   return (
@@ -46,6 +46,7 @@ export default function BoardsPage() {
                   <span className="board-dot lg" style={{ background: colorHex(b.color) }} aria-hidden />
                   <h2>{b.name}</h2>
                   {b.visibility === 'private' && <Lock size={13} className="muted" aria-label="Bảng riêng tư" />}
+                  {b.visibility === 'public' && <Globe size={13} className="muted" aria-label="Bảng public" />}
                 </span>
                 <p className="muted tile-desc">{b.desc || 'Chưa có mô tả'}</p>
                 <span className="bar" aria-label={`${p.pct}% hoàn thành`}>

@@ -5,3 +5,5 @@ dist/
 backend/.emulator-data/
 *-debug.log
 .DS_Store
+backend/functions/lib/
+.secret.local
